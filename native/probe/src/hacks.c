@@ -45,6 +45,14 @@ static int set(const char *value) {
     return *trimmed(value, buf, sizeof buf) != 0;
 }
 
+// 0.1.29's core/boot/game.c fps_free_asked: MKW_FPS beyond the console's rates ("monitor", "unlimited", or a number over
+// 30 that is not 60, as atoi reads it). 0 for 60, 30, 20, 15, auto, game and unset.
+static int fps_free_asked(const char *v) {
+    if (!strcmp(v, "monitor") || !strcmp(v, "unlimited")) return 1;
+    const long n = strtol(v, NULL, 10);
+    return n > 30 && n != 60;
+}
+
 unsigned hacks_scan(const char *(*get)(const char *key)) {
     if (!get) return 0;
     unsigned mask = 0;
@@ -57,6 +65,8 @@ unsigned hacks_scan(const char *(*get)(const char *key)) {
     if (set(get(MKWMP_CFG("INPUT_SCRIPT")))) mask |= HACK_INPUT_SCRIPT;
     const char *hz = trimmed(get(MKWMP_CFG("LOGIC_HZ")), buf, sizeof buf);
     if (*hz && strcmp(hz, "60") != 0) mask |= HACK_LOGIC_HZ;
+    else if (!hacks_cfg_bool(get(MKWMP_CFG("LAN"))) && fps_free_asked(trimmed(get(MKWMP_CFG("FPS")), buf, sizeof buf)))
+        mask |= HACK_FREE_FPS;   // 0.1.29's frame_logic_hz: 120 Hz logic for it
     return mask;
 }
 
@@ -69,6 +79,7 @@ static const struct {
     {HACK_SEED, MKWMP_CFG("SEED"), "Same randomness every time"},
     {HACK_INPUT_SCRIPT, MKWMP_CFG("INPUT_SCRIPT"), "An input script"},
     {HACK_LOGIC_HZ, MKWMP_CFG("LOGIC_HZ"), "A logic rate other than 60"},
+    {HACK_FREE_FPS, MKWMP_CFG("FPS"), "A frame rate above 60"},
 };
 
 size_t hacks_describe(unsigned mask, int keys, char *out, size_t cap) {
@@ -89,18 +100,31 @@ size_t hacks_describe(unsigned mask, int keys, char *out, size_t cap) {
 
 unsigned hacks_decide(unsigned scanned, int locked, int lock_mask) {
     // locked: the runtime neutralised the live ones; what it could not (and is on) is in its mask
-    if (locked) return (unsigned)lock_mask & HACKS_BLOCKING;
-    return scanned & HACKS_BLOCKING;
+    if (locked) {
+        unsigned mask = (unsigned)lock_mask & HACKS_BLOCKING;
+        // its logic rate with no MKW_LOGIC_HZ asked for: the frame rate above 60 set it (0.1.29's frame_logic_hz)
+        if ((mask & HACK_LOGIC_HZ) && (scanned & HACK_FREE_FPS)) mask = (mask & ~(unsigned)HACK_LOGIC_HZ) | HACK_FREE_FPS;
+        return mask;
+    }
+    return scanned & HACKS_BLOCKING;   // a runtime without the lock has no free frame rate: HACK_FREE_FPS refuses nothing
 }
 
 // ---- the runtime
 static int (*g_lock)(int);
 static void (*g_toast)(const char *, const char *);
 static volatile int g_locked;     // hacks_lock(1) was called and not released
+static volatile int g_session;    // going online was allowed and nothing ended it since (a refusal, hacks_offline)
+static volatile int32_t g_lock_decide;   // a decision (and its lock) and hacks_offline one at a time
 static volatile unsigned g_shown; // the mask last refused (shown once per change)
 
 static int g_native;              // the runtime's own overlay has Settings > Hacks (hacks_set_native)
 static void (*g_report)(unsigned);
+static int g_free_fps;            // hacks_set_free_fps
+
+static void decide_lock(void) {
+    while (__atomic_exchange_n(&g_lock_decide, 1, __ATOMIC_ACQUIRE)) {}
+}
+static void decide_unlock(void) { __atomic_store_n(&g_lock_decide, 0, __ATOMIC_RELEASE); }
 
 void hacks_set_runtime(int (*lock)(int), void (*toast)(const char *, const char *)) {
     g_lock = lock;
@@ -112,32 +136,58 @@ void hacks_set_native(int native, void (*report)(unsigned mask)) {
     g_report = report;
 }
 
+// The frame rate's own words: not one of the hacks, a setting online play does not take yet (hacks.h)
+#define FPS_WAY_NATIVE "the frame rate to 60 in Settings > Graphics"
+#define FPS_WAY_LAUNCHER "the game's frame rate to 60"
+
 size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap) {
     char words[200];
     if (!out || !cap) return 0;
     out[0] = 0;
-    if (!hacks_describe(mask, 0, words, sizeof words)) return 0;
-    const int many = strchr(words, ',') != NULL;
+    const int fps = (mask & HACK_FREE_FPS) != 0;
     int w;
+    if (!hacks_describe(mask & ~(unsigned)HACK_FREE_FPS, 0, words, sizeof words)) {
+        if (!fps) return 0;
+        // it applies when the game starts (core/boot/game.c frame_logic_hz): the game started again
+        w = snprintf(out, cap, "A frame rate above 60 is on: online play does not allow it yet. Set %s, then start the game again.",
+                     native ? FPS_WAY_NATIVE : FPS_WAY_LAUNCHER);
+        return w < 0 ? 0 : (size_t)w < cap ? (size_t)w : cap - 1;
+    }
+    const int many = strchr(words, ',') != NULL;
     if (!native)   // the runtime's menu is closed to players (menu_redirect): the launcher takes them out at its next online start
-        w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Close the game and press PLAY in MKWRecompMP: it turns %s off.",
-                     words, many ? "are" : "is", many ? "them" : "it");
+        w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Close the game and press PLAY in MKWRecompMP: it turns %s off.%s",
+                     words, many ? "are" : "is", many ? "them" : "it",
+                     fps ? " Set " FPS_WAY_LAUNCHER " too: above 60 is not allowed online yet." : "");
     else   // what only applies when the game starts needs the game started again
-        w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Turn %s off in Settings > Hacks%s.", words,
+        w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Turn %s off in Settings > Hacks%s%s.", words,
                      many ? "are" : "is", many ? "them" : "it",
-                     mask & (HACK_SEED | HACK_LOGIC_HZ) ? ", then start the game again" : ", then choose Online Play again");
+                     fps ? " and set " FPS_WAY_NATIVE " (above 60 is not allowed online yet)" : "",
+                     mask & (HACK_SEED | HACK_LOGIC_HZ | HACK_FREE_FPS) ? ", then start the game again" : ", then choose Online Play again");
     return w < 0 ? 0 : (size_t)w < cap ? (size_t)w : cap - 1;
 }
 
+void hacks_set_free_fps(int possible) { g_free_fps = possible != 0; }
+
 unsigned hacks_preview(void) {
-    const unsigned scanned = hacks_scan(g_rt.cfg_get) & HACKS_BLOCKING;
+    const unsigned scanned = hacks_scan(g_rt.cfg_get);
     // with hacks_lock the runtime makes the live ones inert while online: only what applies at the game's start is
-    // sure to refuse
-    return g_lock ? scanned & (HACK_SEED | HACK_LOGIC_HZ) : scanned;
+    // sure to refuse, a frame rate above 60 among them where the runtime and the game run one (it sets the logic rate)
+    return g_lock ? scanned & (HACK_SEED | HACK_LOGIC_HZ | (g_free_fps ? HACK_FREE_FPS : 0u)) : scanned & HACKS_BLOCKING;
 }
 
-static unsigned decide_now(void) {
+// The decision, with the lock taken where the runtime has one. watching (hacks_watch): only while a session allowed
+// before is on, so a tick under way while the player leaves (or after a refusal) locks nothing again. *live (may be
+// NULL): such a session was on.
+static unsigned decide_now(int watching, int *live) {
+    decide_lock();
+    const int was = g_session;
+    if (live) *live = was;
+    if (watching && !was) {
+        decide_unlock();
+        return 0;
+    }
     const unsigned scanned = hacks_scan(g_rt.cfg_get);
+    unsigned decided;
     if (g_lock) {
         const int mask = g_lock(1);
         g_locked = 1;
@@ -146,9 +196,13 @@ static unsigned decide_now(void) {
             code_said = 1;
             mkwmp_log("hacks: the game runs with a mod's exefs code built in (allowed online; it may change the game's pacing)");
         }
-        return hacks_decide(scanned, 1, mask);
+        decided = hacks_decide(scanned, 1, mask);
+    } else {
+        decided = hacks_decide(scanned, 0, 0);
     }
-    return hacks_decide(scanned, 0, 0);
+    g_session = !decided;   // a refusal ends the session: the lock stays held until hacks_offline
+    decide_unlock();
+    return decided;
 }
 
 static void refused(unsigned mask, const char *what) {
@@ -168,8 +222,11 @@ static void refused(unsigned mask, const char *what) {
 static void classic_release(void);
 
 void hacks_offline(void) {
+    decide_lock();
     if (g_locked && g_lock) g_lock(0);
     g_locked = 0;
+    g_session = 0;
+    decide_unlock();
     classic_release();
 }
 
@@ -298,25 +355,33 @@ static void classic_release(void) {
 }
 
 unsigned hacks_going_online(void) {
-    const unsigned mask = decide_now();
+    int live = 0;
+    const unsigned mask = decide_now(0, &live);
     if (!mask) {
         if (g_shown && g_report) g_report(0);   // what was refused is allowed again
         g_shown = 0;
         classic_enforce(1);
         return 0;
     }
-    hacks_offline();
+    if (live) {   // asked again while a session is on: it ends as a watch's refusal does, the lock held until the player has left
+        classic_release();
+        refused(mask, "online refused (the online session ends)");
+        return mask;
+    }
+    hacks_offline();   // no session yet: nothing to keep fair
     refused(mask, "online refused");
     return mask;
 }
 
 unsigned hacks_watch(void) {
-    const unsigned mask = decide_now();
+    const unsigned mask = decide_now(1, NULL);
     if (!mask) {
-        classic_enforce(0);   // the player switched one on while online
+        classic_enforce(0);   // the player switched one on while online (or nothing: no session)
         return 0;
     }
-    hacks_offline();
+    // the session ends (npln.c makes the game leave); the lock stays held until it has (hacks_offline): released now,
+    // 0.1.29's finish key, Laps and Items would act in what is left of this session
+    classic_release();
     refused(mask, "online refused (the online session ends)");
     return mask;
 }

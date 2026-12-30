@@ -121,7 +121,9 @@ static volatile int32_t g_active;   // the probe answers (see "dormant until Onl
 // ---- no online play with mkw-recomp's cheating hacks (hacks.h): checked when going online, then once a second
 static volatile int32_t g_online_now;   // between going online and leaving (or being made to leave)
 // A hack came on while online: the session ends as if the player left, and the probe goes dormant (the game sees no
-// network); opening Online Play again is refused while the hack stays on.
+// network); opening Online Play again is refused while the hack stays on. The runtime's hacks stay locked until the game
+// has really left (ov_nifm_cancel, or the next Online Play's decision): hacks.h hacks_watch. A refusal before any session
+// released the lock itself (hacks_going_online).
 static void hacks_leave(void) {
     if (!plat_xchg(&g_online_now, 0)) return;
     plat_xchg(&g_active, 0);
@@ -130,7 +132,6 @@ static void hacks_leave(void) {
     crumb_state("online", "0");
     voice_offline();
     roster_left();
-    hacks_offline();
 }
 static void hacks_thread(void *arg) {
     (void)arg;
@@ -454,7 +455,7 @@ static void ov_nifm_cancel(Cpu *c) {
     roster_left();   // Previous races: the launcher closes the session's lobbies (rosterhook.h)
     plat_xchg(&g_online_now, 0);
     ac_set_online(0);
-    hacks_offline();
+    hacks_offline();   // also after a hack ended the session (hacks_leave): the lock goes only now
 }
 // In-game player name: the launcher's `name` (mkw-recomp hardcodes "Local").
 static void ov_nickname(Cpu *c) {

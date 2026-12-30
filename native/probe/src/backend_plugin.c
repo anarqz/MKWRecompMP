@@ -438,6 +438,22 @@ static void use_camera(const MkwPluginApi *api, uint32_t api_version) {
 }
 
 // ---- entry
+// hacks.h hacks_set_free_fps: a frame rate above 60 is mkw-recomp 0.1.29's (core/boot/game.c frame_fps_free_here: game
+// 1.9.0 alone); older releases have none (MKW_FPS auto, game, 60, 30, 20, 15), nor a host that builds the mod in (the
+// PS5 port's lock never reports a logic rate). Only the Online tab's card before the first try reads it: the refusal
+// itself is the lock's (hacks_decide). A version that does not parse (a source build) may have it.
+static int free_fps_possible(const MkwPluginApi *api) {
+#ifdef MKWMP_BUILTIN
+    (void)api;
+    return 0;
+#else
+    unsigned v[3];
+    static const unsigned first[3] = {0, 1, 29};
+    if (!api->game_version || strcmp(api->game_version, "1.9.0")) return 0;
+    return !recomp_parse(api->port_version, v) || recomp_cmp(v, first) >= 0;
+#endif
+}
+
 // hacks.h: a refused online session is told where the launcher's toasts are drawn in the game (mkwmp.log has it anyway)
 static void hacks_toast(const char *title, const char *body) {
     if (g_mode == MKWMP_MODE_NATIVE) {   // the runtime's own toasts (the registry's), not the launcher's card
@@ -673,8 +689,10 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
     {
         const int has_lock = api->size >= offsetof(MkwPluginApi, hacks_lock) + sizeof api->hacks_lock && api->hacks_lock;
         hacks_set_runtime(has_lock ? api->hacks_lock : NULL, hacks_toast);
-        mkwmp_log("hacks: online play is refused while Turbo, Freeze keys, a seed, an input script or another logic rate is on%s",
-                  has_lock ? " (plugin API 6: the runtime neutralises the live ones while online)" : "");
+        hacks_set_free_fps(free_fps_possible(api));
+        mkwmp_log("hacks: online play is refused while Turbo, Freeze keys, a seed, an input script or another logic rate is on%s%s",
+                  has_lock ? " (plugin API 6: the runtime neutralises the live ones while online)" : "",
+                  free_fps_possible(api) ? "; a frame rate above 60 sets the logic rate on this runtime" : "");
         if (g_mode == MKWMP_MODE_NATIVE) {   // said before the player tries: the card, and where to turn them off
             hacks_set_native(1, hacks_card);
             hacks_card(hacks_preview());

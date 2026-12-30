@@ -3,6 +3,26 @@
 // No online play with mkw-recomp's cheating hacks (the user's rule, 2026-11-28). Only what can be used to cheat counts:
 // Turbo, Freeze keys, a fixed seed ("Same randomness every time"), an input script, a logic rate other than 60. Unlock
 // everything, Skip movies, Straight to stay allowed. Classic GP and Classic VS are turned off online (below).
+// mkw-recomp 0.1.29 added Items (MKW_ITEMS), Laps (MKW_LAPS), the finish key (MKW_FINISH_KEY, F6) and the hide-HUD key
+// (MKW_HUD_KEY, F7), all live. Its own lock already makes them inert while a plugin holds it: core/hacks/race.c
+// hacks_apply tests hacks_locked() (no finish, laps or items then), hide_hud.c shows the HUD and ignores F7 while locked
+// (hide_hud, hide_hud_poll), input/input.c hack_listening gives every hack key's pad pair back to the game, and the menu
+// greys their rows out (ui/menu/settings_tabs.cpp locked_next), so a settings_set of them is refused then. The mod adds
+// nothing for them: they count as neutralised, as Turbo does, and the lock is held from going online until the player
+// has left (hacks_offline), also after a refusal. Older runtimes (0.1.20 to 0.1.28, the PS5 port) have none of them.
+// Allowed online, as they change nothing of an online race (0.1.29's source): Unlock everything (the save's unlocks),
+// Skip movies; Straight to (MKW_QUICK_RACE, input_script.c: presses through the menus to a time trial, a Grand Prix or
+// free roam at start, all offline); Keep players 2-4 (MKW_KEEP_PLAYERS, keep_players.c: local players' Smart Steering
+// and Auto-Accelerate, the game's own options, remembered); Hide free roam's map (MKW_HIDE_FREE_MAP, patch set submap:
+// free roam's round minimap, the player's own view, not drawn); Show credits (MKW_SHOW_CREDITS, patch set credits: the
+// end credits after any Grand Prix cup); Grand Prix race and course (MKW_GP_RACE, MKW_GP_COURSE, classic.c: where the 8
+// Grand Prix cups start, which online play, VS and Knockout Tour, does not race). All but Skip movies apply at start
+// (RESTART in core/base/cfg.c) and the lock leaves them as they are; unlike the seed (RESTART too, refused: the
+// game's generators were seeded from it), none of them changes what an online race does, so none is refused.
+// A frame rate above 60 (0.1.29's Graphics > Frame rate over 60, "monitor" or "unlimited", game 1.9.0 alone) runs the
+// game's logic at 120 Hz (core/boot/game.c frame_logic_hz: MKW_LOGIC_HZ unset, MKW_LAN off), so hacks_lock reports
+// MKW_HACK_LOGIC_HZ. It is refused as the logic rate is (not proven fair between two PCs yet), named as the frame rate
+// it is: HACK_FREE_FPS below. 0.1.26 and older offer no such rate (MKW_FPS auto, game, 60, 30, 20 or 15).
 //
 // Every runtime: the settings are read with the runtime's cfg_get (g_rt) when the player goes online, then about once a
 // second while online. Plugin API 6 also has hacks_lock: locked while online, the runtime neutralises the live hacks
@@ -30,18 +50,25 @@ enum {
     // Plugin API 7: a mod's exefs code (.ips, .pchtxt) was built into the game. Not blocking: logged once when going
     // online, for a report (a 30 FPS patch changes how the game paces itself).
     HACK_CODE_MODS = 512,
+    // The mod's own bit, never in hacks_lock's mask (high, apart from MKW_HACK_*): HACK_LOGIC_HZ as hacks_decide names it
+    // when a frame rate above 60 is what set the logic rate (hacks_scan: MKW_LOGIC_HZ unset or 60, MKW_FPS a free rate,
+    // MKW_LAN off). Not in HACKS_BLOCKING: without the lock (runtimes before 0.1.29) the setting refuses nothing.
+    HACK_FREE_FPS = 1 << 16,
 };
 
 // ---- the parsing (pure)
 // The runtime's cfg-bool: "0", "off", "false", "no" (any case) and empty are false; "1", "on", "true", "yes" true; another
 // integer is true when it is not 0; anything else false.
 int hacks_cfg_bool(const char *value);
-// The cheating hacks that are on in these settings (get: an MKW_* key's value, NULL when unset).
+// The cheating hacks that are on in these settings (get: an MKW_* key's value, NULL when unset), and HACK_FREE_FPS when
+// MKW_FPS asks for a free frame rate (0.1.29's fps_free_asked: "monitor", "unlimited", or a number over 30 but 60) with
+// MKW_LOGIC_HZ unset or 60 and MKW_LAN off.
 unsigned hacks_scan(const char *(*get)(const char *key));
 // "Turbo, Freeze keys" (plain words); "MKW_TURBO MKW_FREEZE_KEYS" when keys is set. The length written.
 size_t hacks_describe(unsigned mask, int keys, char *out, size_t cap);
 // Whether going online (or staying online) is refused. scanned: hacks_scan's mask; locked: 1 when hacks_lock answered,
-// with its mask in lock_mask (then only what the runtime could not neutralise counts). The blocking mask (0: allowed).
+// with its mask in lock_mask (then only what the runtime could not neutralise counts, and its HACK_LOGIC_HZ is
+// HACK_FREE_FPS when scanned says a free frame rate set it). The blocking mask (0: allowed).
 unsigned hacks_decide(unsigned scanned, int locked, int lock_mask);
 
 // ---- the runtime (backend_plugin.c sets what it has; the winmm build has neither: settings only, no toast)
@@ -54,19 +81,29 @@ void hacks_set_runtime(int (*lock)(int locked), void (*toast)(const char *title,
 void hacks_set_native(int native, void (*report)(unsigned mask));
 // The refusal's words for a mask, as the toast says them ("Turbo is on: online play is off while..."): the launcher's
 // way out, or with native the runtime's Settings > Hacks (and a new start of the game for the seed and the logic
-// rate, which only apply then). The length written; 0 for no mask. Pure.
+// rate, which only apply then). HACK_FREE_FPS is named as the frame rate, with the frame rate at 60 (Settings > Graphics
+// with native) and a new start of the game (the rate is fixed at start) as the way out. The length written; 0 for no mask. Pure.
 size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap);
 // What would refuse going online now, read from the settings without locking anything: every cheating hack that is
-// on; with hacks_lock only the ones the runtime cannot make inert while the game runs (the seed, the logic rate).
+// on; with hacks_lock only the ones the runtime cannot make inert while the game runs (the seed, the logic rate, and a
+// frame rate above 60 where hacks_set_free_fps said the runtime and game have one).
 unsigned hacks_preview(void);
+// Whether this runtime and game can run a frame rate above 60 (mkw-recomp 0.1.29 or later with game 1.9.0): only
+// hacks_preview reads it, as the lock's mask decides the refusal itself. Off by default.
+void hacks_set_free_fps(int possible);
 
 // The player goes online: locks the runtime's hacks (API 6), then decides. 0: go online; else the blocking mask (the
-// lock is released, the refusal logged and shown). Any thread.
+// refusal logged and shown; the lock is released, unless a session allowed before is still on: then it stays held
+// until hacks_offline, as after hacks_watch). Any thread.
 unsigned hacks_going_online(void);
 // While online, about once a second: the same decision again (nothing is logged while it stays allowed). Non-zero: the
-// online session must end (logged and shown once per refusal).
+// online session must end (logged and shown once per refusal); the lock stays held until the player has left
+// (hacks_offline), so 0.1.29's live hacks (the finish key, Laps, Items) stay inert for what is left of the session.
+// After hacks_offline (or a refusal) a watch decides nothing and locks nothing until the next allowed going online: a
+// tick under way while the player leaves cannot take the lock again.
 unsigned hacks_watch(void);
-// The player left online (or was made to): the runtime's hacks are unlocked.
+// The player left online, or the game ends: the runtime's hacks are unlocked. Not at a refusal, which only makes the
+// game leave (npln.c: ov_nifm_cancel, the game's own leave, calls this).
 void hacks_offline(void);
 
 // ---- Classic Grand Prix and Classic VS (MKW_CLASSIC_GP, MKW_CLASSIC_VS). They change which course a race after the

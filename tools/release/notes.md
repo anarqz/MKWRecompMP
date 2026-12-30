@@ -2,11 +2,16 @@
 
 **Infinity Launcher**
 
-- **mkw-recomp 0.1.29.** A new install of Mario Kart World from the Infinity Launcher, or an update of one, now gets mkw-recomp 0.1.29 instead of 0.1.26.
+- **mkw-recomp 0.1.29.** A new install of Mario Kart World from the Infinity Launcher, or an update of one, now gets mkw-recomp 0.1.29 instead of 0.1.26. So the game itself changes with this release: it gets 0.1.29's new settings, and some of them work differently online (below).
+
+**Playing online**
+
+- **A frame rate above 60 isn't allowed online yet.** mkw-recomp 0.1.29 lets you pick more than 60 in **Graphics › Frame rate**. Online play stays off with it until we've tested it between two PCs. To play online, set **Graphics › Frame rate** to 60, then start the game again. The Online tab tells you before you try, and the message now says this instead of pointing at a hack that isn't there.
+- **The new hacks of 0.1.29 are off online.** Items, Laps, the finish key (F6) and the Hide HUD key (F7) do nothing while you're online: mkw-recomp greys them out in **Settings › Hacks** until you leave. If a hack ends your online session, they stay off until you're back offline.
 
 **Updating**
 
-- **Not required.** 2.1.4 to 2.1.9 keep playing online, in the same lobbies. Nothing else changes in the mod or the game.
+- **Not required.** 2.1.4 to 2.1.9 keep playing online, in the same lobbies.
 
 ---
 **MKWRecompMP 2.1.9**: the PS5 version uses the DualSense's triggers and speaker.

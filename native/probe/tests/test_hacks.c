@@ -287,6 +287,116 @@ int main(void) {
     CHECK(g_sets == before + 1);
     hacks_set_raced(NULL), hacks_set_classic(NULL, NULL);
 
+    // ---- a frame rate above 60 (mkw-recomp 0.1.29's Graphics > Frame rate over 60, "monitor", "unlimited"): 120 Hz
+    // logic, which hacks_lock reports as the logic rate. Named as the frame rate it is; an MKW_LOGIC_HZ asked for keeps
+    // the logic rate's words
+    set("MKW_TURBO", "off"), set("MKW_LOGIC_HZ", ""), set("MKW_SEED", "");
+    static const char *const kFree[] = {"90", "120", "144", "165", "240", "monitor", "unlimited", " 120 ", "1000", "31"};
+    for (size_t i = 0; i < sizeof kFree / sizeof kFree[0]; ++i) {
+        set("MKW_FPS", kFree[i]);
+        CHECK(hacks_scan(get) == HACK_FREE_FPS);
+    }
+    // the console's rates, 0.1.26's whole list (auto, game, 60, 30, 20, 15), unset, and what 0.1.29's atoi reads as 30 or less
+    static const char *const kConsole[] = {"auto", "game", "60", "30", "20", "15", "", "0", "-120", "Monitor"};
+    for (size_t i = 0; i < sizeof kConsole / sizeof kConsole[0]; ++i) {
+        set("MKW_FPS", kConsole[i]);
+        CHECK(hacks_scan(get) == 0);
+    }
+    set("MKW_FPS", "144");
+    set("MKW_LAN", "1");   // LAN play keeps 60 Hz (frame_logic_hz)
+    CHECK(hacks_scan(get) == 0);
+    set("MKW_LAN", "0");
+    set("MKW_LOGIC_HZ", "60");
+    CHECK(hacks_scan(get) == HACK_FREE_FPS);
+    set("MKW_LOGIC_HZ", "120");
+    CHECK(hacks_scan(get) == HACK_LOGIC_HZ);
+    // the decision: the lock's logic rate is the frame rate's when no other rate was asked for; without the lock (a
+    // runtime before 0.1.29) the setting refuses nothing, and the bit is never read from the lock's mask
+    CHECK(hacks_decide(HACK_FREE_FPS, 1, HACK_LOGIC_HZ) == HACK_FREE_FPS);
+    CHECK(hacks_decide(HACK_FREE_FPS, 1, HACK_SEED | HACK_LOGIC_HZ | HACK_CODE_MODS) == (HACK_SEED | HACK_FREE_FPS));
+    CHECK(hacks_decide(HACK_LOGIC_HZ, 1, HACK_LOGIC_HZ) == HACK_LOGIC_HZ);
+    CHECK(hacks_decide(HACK_FREE_FPS, 1, 0) == 0);   // game 1.8.0: the runtime did not run it
+    CHECK(hacks_decide(HACK_FREE_FPS, 0, 0) == 0);
+    CHECK(hacks_decide(0, 1, HACK_FREE_FPS) == 0);
+    // the words
+    hacks_describe(HACK_FREE_FPS, 1, out, sizeof out);
+    CHECK(!strcmp(out, "MKW_FPS"));
+    hacks_refusal_text(HACK_FREE_FPS, 1, text, sizeof text);
+    CHECK(!strcmp(text, "A frame rate above 60 is on: online play does not allow it yet. Set the frame rate to 60 in Settings > Graphics, then start the game again."));
+    hacks_refusal_text(HACK_FREE_FPS, 0, text, sizeof text);
+    CHECK(!strcmp(text, "A frame rate above 60 is on: online play does not allow it yet. Set the game's frame rate to 60, then start the game again."));
+    hacks_refusal_text(HACK_SEED | HACK_FREE_FPS, 1, text, sizeof text);
+    CHECK(!strcmp(text, "Same randomness every time is on: online play is off while mkw-recomp's hacks are on. Turn it off in Settings > Hacks and set the frame rate to 60 in Settings > Graphics (above 60 is not allowed online yet), then start the game again."));
+    hacks_refusal_text(HACK_TURBO | HACK_FREE_FPS, 0, text, sizeof text);
+    CHECK(!strcmp(text, "Turbo is on: online play is off while mkw-recomp's hacks are on. Close the game and press PLAY in MKWRecompMP: it turns it off. Set the game's frame rate to 60 too: above 60 is not allowed online yet."));
+    CHECK(hacks_refusal_text(HACK_FREE_FPS, 1, text, 8) == 7 && strlen(text) == 7);
+    // going online on 0.1.29 at 144 fps: refused, the toast and the Online tab's card name the frame rate, the lock released
+    set("MKW_LOGIC_HZ", "");
+    hacks_set_runtime(fake_lock, fake_toast);
+    hacks_set_native(1, fake_report);
+    g_lock_mask = HACK_LOGIC_HZ;
+    int toasts = g_toasts, reports = g_reports;
+    CHECK(hacks_going_online() == HACK_FREE_FPS && g_locked == 0 && strstr(g_line, "hacks: MKW_FPS on: online refused") == g_line);
+    CHECK(g_toasts == toasts + 1 && strstr(g_toast, "Online play is off | A frame rate above 60 is on") && strstr(g_toast, "in Settings > Graphics, then start the game again.") &&
+          !strstr(g_toast, "Hacks") && !strstr(g_toast, "logic rate"));
+    CHECK(g_reports == reports + 1 && g_reported == HACK_FREE_FPS);
+    // MKW_LOGIC_HZ=120 asked for: the logic rate's words as before
+    set("MKW_LOGIC_HZ", "120");
+    CHECK(hacks_going_online() == HACK_LOGIC_HZ && g_locked == 0 && g_reported == HACK_LOGIC_HZ);
+    CHECK(g_toasts == toasts + 2 && strstr(g_toast, "A logic rate other than 60 is on") && strstr(g_toast, "Turn it off in Settings > Hacks, then start the game again."));
+    // the card before the first try: the frame rate where the runtime and the game run one (0.1.29, game 1.9.0)
+    set("MKW_LOGIC_HZ", "");
+    const int locks2 = g_lock_calls;
+    CHECK(hacks_preview() == 0);   // hacks_set_free_fps not said: 0.1.26, or game 1.8.0
+    hacks_set_free_fps(1);
+    CHECK(hacks_preview() == HACK_FREE_FPS && g_lock_calls == locks2);
+    hacks_refusal_text(hacks_preview(), 1, text, sizeof text);
+    CHECK(strstr(text, "A frame rate above 60 is on") == text);
+    set("MKW_SEED", "7");
+    CHECK(hacks_preview() == (HACK_SEED | HACK_FREE_FPS));
+    set("MKW_SEED", ""), set("MKW_LOGIC_HZ", "120");
+    CHECK(hacks_preview() == HACK_LOGIC_HZ);
+    set("MKW_LOGIC_HZ", ""), set("MKW_FPS", "60");
+    CHECK(hacks_preview() == 0);
+    hacks_set_runtime(NULL, fake_toast);   // no lock: a runtime before 0.1.29, the setting refuses nothing
+    set("MKW_FPS", "144");
+    CHECK(hacks_preview() == 0 && hacks_going_online() == 0);
+    hacks_offline();
+    hacks_set_free_fps(0), hacks_set_native(0, NULL);
+    set("MKW_FPS", "");
+
+    // ---- a refusal while online keeps the runtime's lock until the player has left (0.1.29's finish key, Laps and Items
+    // stay inert for what is left of the session); a watch after leaving takes nothing again
+    hacks_set_runtime(fake_lock, fake_toast);
+    g_lock_mask = 0;
+    CHECK(hacks_going_online() == 0 && g_locked == 1);
+    g_lock_mask = HACK_SEED;   // MKW_CTL's "ctl set MKW_SEED 1" while online
+    toasts = g_toasts;
+    CHECK(hacks_watch() == HACK_SEED && g_locked == 1 && g_toasts == toasts + 1 && strstr(g_line, "online refused (the online session ends)"));
+    int calls2 = g_lock_calls;
+    CHECK(hacks_watch() == 0 && g_lock_calls == calls2 && g_locked == 1);   // the session ended: nothing decided, still held
+    hacks_offline();   // the game left (ov_nifm_cancel)
+    CHECK(g_locked == 0 && g_lock_calls == calls2 + 1);
+    // a watch tick under way when the player left: it locks nothing again
+    g_lock_mask = 0;
+    CHECK(hacks_going_online() == 0 && g_locked == 1);
+    hacks_offline();
+    calls2 = g_lock_calls;
+    CHECK(hacks_watch() == 0 && g_locked == 0 && g_lock_calls == calls2);
+    hacks_offline();
+    CHECK(g_lock_calls == calls2);   // released already: not asked again
+    // going online asked again while a session is on and refused: the same as a watch's refusal
+    CHECK(hacks_going_online() == 0 && g_locked == 1);
+    g_lock_mask = HACK_SEED;
+    CHECK(hacks_going_online() == HACK_SEED && g_locked == 1);
+    CHECK(hacks_watch() == 0 && g_locked == 1);
+    hacks_offline();
+    CHECK(g_locked == 0);
+    // refused before any session: released at once, as before
+    CHECK(hacks_going_online() == HACK_SEED && g_locked == 0);
+    g_lock_mask = 0;
+    hacks_set_runtime(NULL, NULL);
+
     printf("test_hacks: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
 }

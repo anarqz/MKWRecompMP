@@ -6,7 +6,8 @@
 //       native\probe\tests\test_bridge.c native\probe\tests\stub_coff.c $s\log.c $s\breadcrumbs.c $s\config.c $s\notify.c `
 //       $s\friends.c $s\lobby_ca.c $s\seat.c $s\voice.c $s\guesthook.c $s\gameaddrs.c `
 //       $s\kartrace.c $s\roster.c $s\rosterhook.c $s\launcher.c $s\uuid5.c $s\achook.c $s\anticheat.c $s\raceend.c $s\vrsync.c $s\coursevote.c $s\grpchook.c `
-//       $s\grpctrace.c $s\natcheck.c $s\hacks.c $n\plat_win.c $n\plat_net_win.c -lws2_32
+//       $s\grpctrace.c $s\natcheck.c $s\hacks.c $s\diag.c $s\netsnap.c $n\seatapi.c $n\plat_secret_win.c $n\plat_http_win.c `
+//       $n\plat_win.c $s\plat_net_win.c -lws2_32 -lwinhttp -lcrypt32 -lbcrypt
 //   scratch\test_bridge.exe
 #undef NDEBUG
 #include <assert.h>
@@ -25,6 +26,9 @@ RtApi g_rt = {.log = quiet_log};
 static int released, restored;
 static int release_core(void) { released++; return 1; }
 static void restore_core(int *away) { assert(*away == 1); restored++; *away = 0; }
+// MkwPluginApi.hacks_lock (hacks.h), for the hacks' leave below
+static int bridge_locked, bridge_lock_mask, bridge_lock_calls;
+static int bridge_lock(int locked) { bridge_lock_calls++; bridge_locked = locked; return locked ? bridge_lock_mask : 0; }
 // A fake SDK: clock_gettime (CLOCK_REALTIME always fails, CLOCK_MONOTONIC unless sdk_mono_broken), nn::os ticks.
 enum { FN_CLOCK = 42, FN_TICK, FN_SPAN };
 static int sdk_mono_broken, sdk_clock_calls;
@@ -609,6 +613,22 @@ int main(void) {
     ov_friend_list(&fc);
     assert(fc.x[0] == 0 && friend_count == 0 && friend_buf[0].is_valid == 0xee);
 
-    puts("bridge: eventfd, addrinfo ABI, TCP, loopback peer UDP, certificate, config and notify passed");
+    // hacks.h: a hack that comes on while online ends the session (hacks_leave) but keeps the runtime's lock until the game
+    // has left (ov_nifm_cancel): 0.1.29's finish key, Laps and Items stay inert in what is left of it
+    hacks_set_runtime(bridge_lock, NULL);
+    bridge_lock_mask = 0;
+    assert(hacks_going_online() == 0 && bridge_locked == 1);
+    plat_xchg(&g_online_now, 1);
+    bridge_lock_mask = HACK_SEED;   // "ctl set MKW_SEED 1" while online
+    if (g_online_now && hacks_watch()) hacks_leave();   // hacks_thread's tick
+    assert(!g_online_now && !g_active && bridge_locked == 1);
+    Cpu cancel_cpu = {0};
+    ov_nifm_cancel(&cancel_cpu);
+    assert(bridge_locked == 0);
+    const int lock_calls = bridge_lock_calls;
+    assert(hacks_watch() == 0 && bridge_locked == 0 && bridge_lock_calls == lock_calls);   // a tick under way: nothing locked again
+    hacks_set_runtime(NULL, NULL);
+
+    puts("bridge: eventfd, addrinfo ABI, TCP, loopback peer UDP, certificate, config, notify and hacks passed");
     return 0;
 }
