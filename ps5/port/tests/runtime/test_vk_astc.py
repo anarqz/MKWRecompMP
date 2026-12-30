@@ -4,7 +4,8 @@
 - the table that gives a block's colour quantization from its value count and the bits left holds what the
   specification's search from the finest level down finds, where the shader (astc_decode.comp) reads it.
 - vk_astc_release destroys every pipeline and layout it made once, the 8x8 decoder's too.
-- the decoder's SPIR-V header was made from the shader as it is (tools/shaders/embed_spv.py's LF sha256).
+- the decoder's SPIR-V header was made from the shader as it is (tools/shaders/embed_spv.py's LF sha256), and where
+  the glslc it names is at hand (shaderc 2023.8, as ps5/build/build.sh installs it), its words are a fresh build's.
 
 Usage: uv run pytest tests/runtime/test_vk_astc.py
 """
@@ -13,6 +14,8 @@ from __future__ import annotations
 
 import hashlib
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -136,6 +139,23 @@ def test_the_decoder_header_is_its_source() -> None:
     m = re.search(r"from (\S+\.comp)\b.*\n// source sha256 ([0-9a-f]{64})", head)
     assert m and m[1] == "runtime/shaders/texture/astc_decode.comp"
     assert m[2] == hashlib.sha256(SHADER.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def test_the_decoder_header_is_a_fresh_build(tmp_path: Path) -> None:
+    # The words, built again with the glslc the header names (its third line), where that glslc is at hand
+    header = (srccut.ROOT / "runtime/gfx/vk/spv/astc_decode_spv.h").read_text(encoding="utf-8")
+    m = re.search(r"^// glslc (.+)$", header, re.M)
+    assert m, "astc_decode_spv.h does not name its glslc: make it again with tools/shaders/embed_spv.py"
+    if not shutil.which("glslc"):
+        pytest.skip("no glslc")
+    have = subprocess.run(["glslc", "--version"], capture_output=True, text=True).stdout.splitlines()[0]
+    if have != m[1]:
+        pytest.skip(f"glslc is {have}, the header's is {m[1]}")
+    spv = tmp_path / "a.spv"
+    subprocess.run(["glslc", "--target-env=vulkan1.3", "-O", str(SHADER), "-o", str(spv)], check=True)
+    data = spv.read_bytes()
+    words = [int.from_bytes(data[i : i + 4], "little") for i in range(0, len(data), 4)]
+    assert [int(w, 16) for w in re.findall(r"0x([0-9a-f]{8})", header.split("{", 1)[1])] == words
 
 
 def test_the_8x8_decoder_takes_the_footprint_as_a_constant() -> None:

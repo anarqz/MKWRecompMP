@@ -36,16 +36,23 @@ static uint64_t frame_step_ticks(void) { return tick; }
 static void script_load(void) {}
 #include "add.inc"
 
+// arguments: script lines, and "=<tick>:<node>" for a phase that starts then (in order); without any, IntoRace2 at 99 and
+// GrandprixEndMovie at 1099 after the lines
 int main(int argc, char **argv) {
     script_state = 1;
+    int phases = 0;
     for (int i = 1; i < argc; i++) {
         char line[128];
         ScriptEv e;
+        if (argv[i][0] == '=') {
+            char *colon = strchr(argv[i], ':');
+            tick = strtoull(argv[i] + 1, NULL, 10), input_script_phase(colon + 1), phases++;
+            continue;
+        }
         snprintf(line, sizeof line, "%s", argv[i]);
         if (script_parse(line, i, &e) > 0) script_add(&e);
     }
-    tick = 99, input_script_phase("IntoRace2");
-    tick = 1099, input_script_phase("GrandprixEndMovie");
+    if (!phases) tick = 99, input_script_phase("IntoRace2"), tick = 1099, input_script_phase("GrandprixEndMovie");
     for (int i = 0; i < script_n; i++)
         printf("%d+%d/%d ", (int)script_ev[i].at, (int)script_ev[i].hold, (int)script_ev[i].every);
 }
@@ -68,6 +75,17 @@ def test_a_hold_ends_at_its_phase(tmp_path: Path) -> None:
              "2000 B 6 until GrandprixEndMovie", "GrandprixEndMovie+10 A 6"]  # fmt: skip
     assert srccut.run(exe, *lines).stdout.split() == ["900+200/90", "220+6/0", "900+4320000/90", "2000+0/0", "1110+6/0"]
     assert "until needs a phase" in srccut.run(exe, "10 A 6 until ").stdout
+
+
+def test_a_later_occurrence_is_not_cut_by_an_earlier_until(tmp_path: Path) -> None:
+    # The second cup's press waits for GrandprixListup's second start: the first cup's IntoRace2 comes before it and
+    # must not cancel it; the second cup's IntoRace2 ends its hold (Fable's review of batch 1, 30/12/2026)
+    exe = build(tmp_path)
+    phases = ["=99:GrandprixListup", "=499:IntoRace2", "=2999:GrandprixListup", "=3999:IntoRace2"]
+    out = srccut.run(exe, "GrandprixListup*2+240 A 4320000 90 until IntoRace2", *phases).stdout.split()
+    assert out == ["3240+760/90"]  # began at 3000 + 240, cut when IntoRace2 started again at 4000
+    first = srccut.run(exe, "GrandprixListup+240 A 4320000 90 until IntoRace2", *phases).stdout.split()
+    assert first == ["340+160/90"]  # the first cup's own line still ends at the first IntoRace2
 
 
 def test_the_pulse_only_on_untimed_lines(tmp_path: Path) -> None:

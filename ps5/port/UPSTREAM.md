@@ -9,6 +9,118 @@ is best effort: its addresses come along when upstream gives them, and only 1.9.
 
 ## 0.1.28 → 0.1.29
 
+Every one of the range's 101 commits (`v0.1.28..v0.1.29`, the merge a7dc0715 included) is triaged below; the round is
+in progress, batch by batch, and the Status column says where each taken commit stands. Taken work that needs code from
+before 0.1.28 brings it along, marked "backfill" in its batch: 14fe63bb, ab16be09 and 10cb8b17 (ancestors of v0.1.28)
+in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f and 0609eaba for batch 3b.
+
+### Triage
+
+| Upstream | Subject | Decision | Status |
+|---|---|---|---|
+| 0a596a66 | docs(changelog): 0.1.28, what XeSS needs and where it has been seen | Left out: Docs | - |
+| 61044ebc | docs(changelog): 0.1.28 tested | Left out: Docs | - |
+| 7ee40507 | feat(tools): syntax.py checks C in seconds; summary.py --around lists the long frames near a phase | Left out: Upstream's run, image and replay tools | - |
+| 7dcf756f | fix(tools): syntax.py moves the include folders on Windows too | Left out: Upstream's run, image and replay tools | - |
+| e9f049a7 | refactor(update): the update is done by recomp-update, shared with other recomps | Left out: Launcher, updates, PC setup | - |
+| 3341a90d | fix(setup): an update is set up while the player plays on when the played version has no GPU in its record | Left out: Launcher, updates, PC setup | - |
+| b8525a0d | test(update): update_e2e.sh installs an older package first, and checks that the server is its own | Left out: Launcher, updates, PC setup | - |
+| 0bc27fb6 | feat(runner): a run whose binary turns preemption off is of no use, and stops | Left out: Upstream's run, image and replay tools | - |
+| 9a883494 | test(prepare): the package carries the data the setup reads under tools/, not only its scripts | Left out: Launcher, updates, PC setup | - |
+| bae7809b | fix(build): --pgo FILE keeps preemption on in one executable | Later: Trained profile (PGO): LLVM 22 profiles against clang 18; needs a console measurement | not this round |
+| 8a5f6d5a | fix(aspect): the intro video's skip prompt stays on the picture with the HUD at the screen edges (#1404) | Left out: Wider than 16:9 and the screen-edge HUD: the PS5 is 16:9 | - |
+| d529d862 | fix(temporal): 3-4 player views are told by the game's dispatch, so DLSS at 2160 lines no longer shows one view (#1401) (#1413) | Left out: Temporal upscalers: not in this tree | - |
+| 8e1738cb | fix(temporal): Quality at 2160 lines draws the scene at 2560x1440, not 2793x1571 (#1414) (#1417) | Left out: Temporal upscalers: not in this tree | - |
+| b1cf0d83 | fix(patches): 1.0.0 draws the 3D over 1440 lines when MKW_RESOLUTION asks for them (#777) (#1408) | Left out: 1.0.0 over 1440 lines | - |
+| 8cc1a8e0 | fix(vk): the snapshot goes on after a zero-copy arena is refused (#1422) | Left out: vk_mem_zc.c / vk_wb_par.c: not in this tree | - |
+| 163285a6 | fix(tex): the prefetch goes on near the VRAM budget, into gaps of the blocks VRAM has (#1398) | Left out: Texture prefetch: left out since 0.1.21 | - |
+| bbb3fa72 | perf(vk): the replay thread's helpers run on the frame's cores (#1419) | Left out: PS5 threads start on the process mask, not their creator's | - |
+| 47f805bb | perf(vk): the uniform snapshot keeps each range once (#1420) | Taken | done, batch 1 (77e00225) |
+| 6b81bc0b | perf(platform): spin waits on AArch64 pause with ISB (#1405) | Left out: AArch64 only | - |
+| 5a4273fe | fix(vk): pipeline creation feedback has room for every stage (#1406) | Taken | done, batch 1 (77e00225) |
+| 12b913b0 | fix(glyphs): draw the button icon sheet off the render path (#1424) | Taken | done, batch 1 (77e00225) |
+| 22f4a0ab | fix(hdr): on Wayland the paper white is HDR10's 203 nits, not 80 | Left out: Wayland only | - |
+| a436b24a | docs(performance): the RTX 5070's run of #1399 | Left out: Docs | - |
+| 2c41b015 | fix(tools): replay_ab.py compares the settings of the chunks, and refuses them in a serial replay | Left out: Upstream's run, image and replay tools | - |
+| 24176714 | perf(build): the game code and the Linux runtime are compiled with a trained profile (#1412) | Later: Trained profile (PGO): LLVM 22 profiles against clang 18; needs a console measurement | not this round |
+| 9333e451 | perf(vk): no serial head in the replay's chunks with 12 processors or more (#1410) | Later: A setting to measure on the console first (MKWMP_REPLAY_PAR_HEAD=0) | not this round |
+| 6a1900b5 | fix(tools): replay_ab.py --par records in chunks, and says so when it does not | Left out: Upstream's run, image and replay tools | - |
+| 413df8cc | fix(vk): the threads that build a pipeline library leave the replay's processor | Left out: PS5 threads start on the process mask, not their creator's | - |
+| a92312a7 | refactor(vk): the write-back's workers wait with plat_pause | Left out: vk_mem_zc.c / vk_wb_par.c: not in this tree | - |
+| d40d0d89 | fix(vk): the transient buffers of the draws are coherent memory (#1427) | Taken | done, batch 1 (77e00225) |
+| 3164a8f1 | perf(vk): the replay records in chunks with a temporal upscaler on (#1409) | Left out: Temporal upscalers: not in this tree | - |
+| 844d4358 | feat(launcher): the start screen opens in fullscreen when the player left it so | Left out: Launcher, updates, PC setup | - |
+| f40e9325 | perf(vk): recording chunks are cut by cost with 12 processors too (#1421) | Left out: Chunks by cost, never taken here | - |
+| 37b3dfda | perf(recomp): one pair of page marks for a row of stores, none for the stack (#1411) | Taken | to do, batch 4 |
+| 11b31d5a | fix(presence): the Discord profile no longer says "In the menus" while driving | Left out: Discord: no client on the console | - |
+| 36cdbb92 | fix(aspect): the menus' lists are cut, and their ends copied, where a wide screen draws them (#1418) | Left out: Wider than 16:9 and the screen-edge HUD: the PS5 is 16:9 | - |
+| 319fc225 | fix(tools): a run's unit has its own name, wt.py finds the main checkout, q.py takes a bare offset | Left out: Upstream's run, image and replay tools | - |
+| 2629652d | feat(tools): screens.sh takes a stretch of menus in pictures, from one screen on | Left out: Upstream's run, image and replay tools | - |
+| fc0256e4 | feat(tools): pgo.py train does the whole training cycle of a game version | Later: Trained profile (PGO): LLVM 22 profiles against clang 18; needs a console measurement | not this round |
+| 1d7743ad | feat(hacks): a Grand Prix cup can start at the race you choose, the last one alone too (MKW_GP_RACE) | Taken | to do, batch 3a |
+| 74279e71 | perf(prepare): on Windows too, the game code is compiled with the trained profile (#1293) | Later: Trained profile (PGO): LLVM 22 profiles against clang 18; needs a console measurement | not this round |
+| 4cf5847d | feat(tools): a run says which screen it is for and ends when it cannot get there (MKW_GOAL) | Left out: Upstream's run, image and replay tools | - |
+| 9abf9323 | feat(input): a press script's hold can end at a phase ("until <node>") | Taken | done, batch 1 (77e00225) |
+| 276b7515 | perf(vk): ASTC textures decoded with less GPU time (#1428) | Taken | done, batch 2 (21fd3ddb) |
+| 31189077 | feat(diag): a test run ends by naming the hooks the game never called | Taken | done, batch 1 (77e00225) |
+| 81643e53 | fix(tools): whether a run is needed is asked of the sources of its binary, not of this checkout's | Left out: Upstream's run, image and replay tools | - |
+| 060c0c67 | perf(vk): a texture whose pages were written and whose own bytes were not is not uploaded again (#1429) | Taken | to do, batch 5 |
+| 52d6e80d | fix(movies): the end credits' music no longer stops and starts below 60 fps (#1178) | Taken | to do, batch 3a |
+| 0b5ee7e1 | feat(hacks): the end credits after any cup, and the course each cup starts on chosen in the menu | Taken | to do, batch 3a |
+| 20eca344 | fix(hacks): the first course of each cup is chosen by its name on the start screen too | Taken | to do, batch 3a |
+| 08f01788 | fix(tests): a C++ cut without the STL takes the C headers, or it fails on Windows | Left out: Windows test fix | - |
+| 1fa6b017 | docs(logic-hz): read batch e3 | Left out: logic-hz reading notes | - |
+| e51b0c90 | feat(hacks): finish the race, hide the HUD, the laps and the items of a race | Taken | to do, batch 3b |
+| 42e7ec86 | docs(logic-hz): read batch d07 | Left out: logic-hz reading notes | - |
+| 5f489de7 | docs(logic-hz): read batch d08 | Left out: logic-hz reading notes | - |
+| 99ddad35 | docs(logic-hz): read batch d09 | Left out: logic-hz reading notes | - |
+| 7239dd6e | docs(logic-hz): read batch d10 | Left out: logic-hz reading notes | - |
+| a9930f38 | docs(logic-hz): read batch d11 | Left out: logic-hz reading notes | - |
+| 7c5091fd | docs(logic-hz): read batch d12 | Left out: logic-hz reading notes | - |
+| 3ea82e85 | docs(logic-hz): read batch d13 | Left out: logic-hz reading notes | - |
+| e0fcadbf | docs(logic-hz): read batch d14 | Left out: logic-hz reading notes | - |
+| 7ca792a8 | docs(logic-hz): read batch d15 | Left out: logic-hz reading notes | - |
+| 292098f4 | docs(logic-hz): read batch d16 | Left out: logic-hz reading notes | - |
+| 63bbb592 | docs(logic-hz): read batch d17 | Left out: logic-hz reading notes | - |
+| 0eb3e613 | docs(logic-hz): read batch d18 | Left out: logic-hz reading notes | - |
+| 9f1abaa1 | docs(logic-hz): read batch d19 | Left out: logic-hz reading notes | - |
+| 0bf25d6d | docs(logic-hz): read batch e2a | Left out: logic-hz reading notes | - |
+| c1fa4972 | docs(logic-hz): read batch e2b | Left out: logic-hz reading notes | - |
+| 4539060c | docs(logic-hz): read batch e2c | Left out: logic-hz reading notes | - |
+| 605bc00f | docs(logic-hz): read batch e2d | Left out: logic-hz reading notes | - |
+| 15e57fc8 | docs(logic-hz): read batch e2e | Left out: logic-hz reading notes | - |
+| db85336a | docs(logic-hz): read batch e2f | Left out: logic-hz reading notes | - |
+| 77c95b9c | docs(logic-hz): read batch e4 | Left out: logic-hz reading notes | - |
+| cbfb0d36 | perf(release): the -noavx2 runtimes are compiled with the trained profile too | Later: Trained profile (PGO): LLVM 22 profiles against clang 18; needs a console measurement | not this round |
+| 95d2461d | fix(glyphs): each split-screen player sees their own controller's buttons (#1426) | Left out: Per-player icon sheets: every PS5 pad is a PlayStation one | - |
+| a7dc0715 | Merge the readings of batches d07-d19, e2a-e2f, e3 and e4 of logic-hz (#1433-#1453) | Left out: Merge of the logic-hz reading notes | - |
+| 1bea808c | fix(timing): 551 more per-step counters and constants of 1.9.0 follow N | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| 2e9b15a4 | fix(timing): the counters whose other half has no free register are left out whole | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| 763a0e7d | fix(timing): what a counter triggers runs once above 60 Hz, and the boot no longer stops at 120 | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| 2e0dc3c5 | fix(upscaler): turning the upscaler off in the menu ends its copy of the draw data (#1402) | Left out: Temporal upscalers: not in this tree | - |
+| 4295e5bc | fix(timing): above 60 Hz an image is one step of its own length | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| 601a9752 | fix(timing): time trial's clock and the menus' buttons are right at 120 fps | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| 6cf6a0d2 | feat(tools): disasm.py takes a game version and several places at once | Left out: Upstream's run, image and replay tools | - |
+| 88c521f7 | feat(tools): race_rates.py plays the same race at several frame rates and compares how long it lasts | Left out: Upstream's run, image and replay tools | - |
+| 7069c617 | perf(launcher): ten frames a second while its window is in the background (#1455) | Left out: Launcher, updates, PC setup | - |
+| 127833d9 | fix(aspect): the world map's icons keep their place with the HUD at the screen edges (#1093) (#1459) | Left out: Wider than 16:9 and the screen-edge HUD: the PS5 is 16:9 | - |
+| ceecea4f | fix(aspect): the Knockout Tour's rally select fills a picture wider than 16:9 (#1093) (#1460) | Left out: Wider than 16:9 and the screen-edge HUD: the PS5 is 16:9 | - |
+| c0fdb727 | fix(diag): priv_log writes the memory census without trace = perf (#1425, #1066) | Left out: The PC's player log | - |
+| 7db312b3 | feat(graphics): a dynamic detail distance, by kind (1.8.0, 1.9.0) (#1454) | Taken | to do, batch 3a |
+| 7205e9b6 | fix(aspect): a split screen's countdown and FINISH are in the middle of each player's view (#1093) (#1461) | Left out: Wider than 16:9 and the screen-edge HUD: the PS5 is 16:9 | - |
+| 74caedf3 | feat(boot): 120 in the Frame rate setting, a free frame rate in races with game time from the clock (1.9.0) (#1456) | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| 973823a9 | fix(timing): what #1433 to #1453 left open in the counters of 1.9.0 (#1457) | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| d2faf245 | feat(diag): MKW_FN_WATCH names every object, past the function's line limit | Taken | done, batch 1 (77e00225) |
+| 2f1cf4ca | feat(imagen): the pictures are compared by their worst piece, not only the whole frame's mean | Left out: Upstream's run, image and replay tools | - |
+| 270e30d7 | feat(boot): the free frame rate in the menus and the loads too, and frame generation on top of it (1.9.0) | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| 32aca9e9 | fix(runner): run.py at takes a leave (-PREV,NODE) from the command line again | Left out: Upstream's run, image and replay tools | - |
+| 6206218b | fix(logic): landings on a new slope, and actions that ran on two images (1.9.0) (#1465) | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| 620ea853 | refactor(logic): the generated lines of 1.9.0 as logic_steps.py writes them (#1465) | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
+| ddec3500 | fix(input): the quick race presses A until the next screen starts (#1463) | Taken | done, batch 1 (77e00225) |
+| 6acaaa6d | fix(boot): free roam started from the title menu counts as driving (#1399) | Taken | done, batch 1 (77e00225) |
+| 915b2206 | docs(changelog): 0.1.29 | Left out: Docs | - |
+
+Taken 18, Later 16, Left out 67: 101 commits.
 ### Batch 1: small runtime fixes, no new game code (30/12/2026)
 
 Taken:
@@ -16,10 +128,10 @@ Taken:
 | Upstream | What | Where |
 |---|---|---|
 | 6acaaa6d (#1399) | Free roam started from the title menu counts as driving: it starts only IntoRace2, which is now a race node (`RT_RACE_INTO`), and the title menu arms it (`RT_RACE_TITLE`). IntoRace2's name getter slots for 1.0.0, 1.8.0 and 1.9.0 are upstream's (1.9.0 checked by upstream on a PC, not yet on the console) | `core/boot/race_scene.c`, `version.c`, `version.h` |
-| ab16be09 (part) | `race_scene_time_trial()`: from the time trial's menu until the title menu, VS or the return to the title (`RT_RACE_TT_ON`, `RT_RACE_TT_OFF`). Only the node roles and the getter; its log line leaves out the logic rate, which the port has not | `race_scene.c`, `core/base/host.h` |
-| 10cb8b17 (part) | `race_scene_course()`: the course is on screen, a race and its standings after the finish | `race_scene.c`, `host.h` |
-| 14fe63bb | A script line "<frame> <button> <hold> <every>" holds the button and lets it go for 6 ticks of every <every> (untimed lines only); the quick Grand Prix's last A pulses, so its results move on | `input/input_script.c` |
-| 9abf9323 | "... until <node>": a line's hold ends when that phase starts, or never begins once it has | `input_script.c` |
+| ab16be09 (part; backfill from before 0.1.28) | `race_scene_time_trial()`: from the time trial's menu until the title menu, VS or the return to the title (`RT_RACE_TT_ON`, `RT_RACE_TT_OFF`). Only the node roles and the getter; its log line leaves out the logic rate, which the port has not | `race_scene.c`, `core/base/host.h` |
+| 10cb8b17 (part; backfill from before 0.1.28) | `race_scene_course()`: the course is on screen, a race and its standings after the finish | `race_scene.c`, `host.h` |
+| 14fe63bb (backfill from before 0.1.28: 0.1.19) | A script line "<frame> <button> <hold> <every>" holds the button and lets it go for 6 ticks of every <every> (untimed lines only); the quick Grand Prix's last A pulses, so its results move on | `input/input_script.c` |
+| 9abf9323 | "... until <node>": a line's hold ends when that phase starts, or never begins once it has. A line still waiting for its own start (the port's `Node*n+`, a later occurrence) is not cancelled by an earlier start of the until phase (a fix of the review, after 77e00225) | `input_script.c` |
 | ddec3500 (#1463) | The quick race presses a screen's last A until the next screen starts, so the turbo cannot outrun a screen's load | `input_script.c` |
 | 47f805bb (#1420) | The uniform snapshot keeps each bound range once (`MKWMP_USNAP_DEDUP`, default 1, "ab" to measure): ~39,000 bindings that are ~3,200 regions no longer go through the sort and merge. Both collectors (the submission's and the second pass's) use it; a slice of the parallel merge takes 256 ranges at least, not 1024 | `gfx/vk/mem/vk_usnap.c`, `core/base/cfg.c` |
 | d40d0d89 (#1427) | The draws' transient buffers require coherent memory; the stand-in zero buffer and a capture's staging are flushed. Every host-visible memory type of an AMD GPU is coherent, so on the PS5 this changes nothing but says so | `gfx/vk/exec/vk_exec_cb.c`, `vk_exec_view.c`, `gfx/vk/mem/vk_mem_cap.c` |
@@ -62,6 +174,16 @@ Taken:
 
 The test came along as `tests/runtime/test_vk_astc.py`: the table against the specification's search, where the shader
 reads it, the release of every object once, and the header against its shader's hash.
+
+Two things to know before it ships:
+
+- **These SPIR-V words have never run anywhere.** The old header came from another glslc; this one is shaderc 2023.8's
+  build of the new shader (`embed_spv.py` now writes that glslc on the header's third line, and
+  `test_vk_astc.py` builds the words again where that glslc is at hand). `--probe-astc` on the console is what
+  checks them against the CPU decoder.
+- **The texpre write-back files are encoded again once.** `vk_astc_encoder_id` hashes the decoder's words (only the
+  words: the header's comments do not count), so the first boot after this update re-encodes every console's
+  write-back files. The release notes have to say so.
 
 Left out:
 

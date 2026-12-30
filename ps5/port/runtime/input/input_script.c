@@ -121,10 +121,13 @@ void input_script_phase(const char *node) {
         if (script_ev[i].node[0] && !strcmp(script_ev[i].node, node) &&
             (script_ev[i].occ ? script_ev[i].occ : 1) == count)   // 0: MKWMP_QUICK_RACE's events, the first start
             script_ev[i].at += now, script_ev[i].node[0] = 0;
-    for (int i = 0; i < script_n; i++) {   // the holds that end at this phase
+    // The holds that end at this phase. A line still waiting for its own start node is left alone: with the port's
+    // "Node*n+" that start may be a later occurrence (a second cup's GrandprixListup*2 after the first cup's IntoRace2),
+    // and the line holds once it starts, until this phase starts again.
+    for (int i = 0; i < script_n; i++) {
         ScriptEv *e = &script_ev[i];
-        if (e->timed || strcmp(e->until, node)) continue;
-        if (e->node[0] || e->at >= now) e->hold = 0;   // not begun: it never does
+        if (e->timed || e->node[0] || strcmp(e->until, node)) continue;
+        if (e->at >= now) e->hold = 0;   // not begun: it never does
         else if (e->hold > now - e->at) e->hold = now - e->at;
     }
     plat_mutex_unlock(&script_lock);
