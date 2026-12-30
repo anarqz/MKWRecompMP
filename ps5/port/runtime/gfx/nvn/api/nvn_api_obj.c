@@ -802,6 +802,9 @@ NVN_API(nvnQueuePresentTexture) {
     turbo_poll();
     race_hacks_poll();   // (MKWMP, mkw-recomp e51b0c90) F6 and the laps (core/hacks/race.c)
     hide_hud_poll();     // F7 (core/hacks/hide_hud.c)
+#ifdef __PROSPERO__
+    hacks_lock_poll();   // (ps5) the credits set off while the hacks' lock is held (core/hacks/lock.c)
+#endif
     release_note(o, idx);
     nvn_present_fence_note();   // MKWMP_TRACE=perf: which frame each blocking SyncWait waits for
     if (rt_trace & RT_TRACE_PERF) nvn_sync_wait_window();

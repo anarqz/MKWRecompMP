@@ -8,8 +8,10 @@
 // (MKWMP has no logic rate setting: MKW_HACK_LOGIC_HZ is never returned.) The other hacks (Classic GP / VS,
 // unlock everything, the quick race, skip movies) are left as they are.
 #include <stdatomic.h>
+#include <string.h>
 
 #include "cfg.h"
+#include "gamelib.h"
 #include "hacks.h"
 #include "host.h"
 #include "mkw_plugin.h"
@@ -32,3 +34,28 @@ int hacks_lock(int on) {
                stuck & MKW_HACK_SEED ? " seed" : "", stuck & MKW_HACK_CODE_MODS ? " code mods" : "");
     return stuck;
 }
+
+#ifdef __PROSPERO__
+// (ps5, stricter than upstream) Once per game present: the end credits after any cup (MKWMP_SHOW_CREDITS, set credits)
+// are off while the lock is held, and back as they were once it is released. Nobody checked that the Knockout Tour's
+// ceremony does not share the awards' main+0x1d5f380, and a player watching the credits alone after an online tour
+// would be kicked as idle. (core/boot/lod_distance.c holds the detail distance at the console's the same way.)
+void hacks_lock_poll(void) {
+    static int done, held = -1, was;   // done: the lock's state handled; held: the credits set's index while held off
+    int on = hacks_locked();
+    if (on == done) return;
+    done = on;
+    const RtGame *g = rt_game();
+    if (on) {
+        for (int i = 0; i < g->npatch_sets; i++)
+            if (!strcmp(g->patch_sets[i].name, "credits")) held = i;
+        if (held < 0) return;   // no such set in this game code: nothing to hold
+        was = __atomic_load_n(&g->patch_on[held], __ATOMIC_RELAXED);
+        rt_patch_switch(held, 0);
+        if (was) rt_log("hacks: the end credits after any cup are off while locked");
+    } else if (held >= 0) {
+        rt_patch_switch(held, was);
+        held = -1;
+    }
+}
+#endif

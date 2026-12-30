@@ -18,6 +18,7 @@
 #include <string.h>
 
 #include "cfg.h"
+#include "hacks.h"   // (MKWMP) hacks_locked
 #include "host.h"
 #include "platform/platform.h"
 #include "version.h"
@@ -80,8 +81,19 @@ static void host_lod_prepare(Cpu *c) {
     if (*f != last) base = *f;
     float k = (float)cfg_double("MKWMP_DETAIL_DISTANCE") / 2;
     if (!(k >= .25f && k <= 8)) k = 1;
+    // (ps5, stricter than upstream) online, under the hacks' lock (lock.c, MKWMP's built-in plugin): the console's
+    // distance for every reader, as a fixed value scales all 20 and nothing proves them all draw-only; dynamic stays, it
+    // scales only the two kinds that draw (factors). The setting applies again once the lock is released.
+#ifdef __PROSPERO__
+    int locked = hacks_locked();
+    if (locked) k = 1;
+#else
+    int locked = 0;
+#endif
     static float told = 1;
-    if (k != told) rt_log("detail distance: %gx the console's", (double)(told = k));
+    static int told_locked;
+    if (k != told || locked != told_locked)
+        rt_log("detail distance: %gx the console's%s", (double)(told = k), (told_locked = locked) ? " (the hacks' lock)" : "");
     *f = last = base * k;
     factors(base, k);
     rt_call(c, orig, 8, c->x[0], c->x[1], c->x[2], c->x[3], c->x[4], c->x[5], c->x[6], c->x[7]);
@@ -89,8 +101,29 @@ static void host_lod_prepare(Cpu *c) {
 
 void lod_distance_host(uint64_t patch_page) { rt_register_host(patch_page + LOD_DISTANCE_HOST, host_lod_prepare); }
 
+#ifdef __PROSPERO__
+// (ps5) The Quality presets wrote 1, 1.5, 3 or 4 here before 2.1.11, which 1.9.0 never applied (it reads
+// LODDistanceRatio and does not use it; the setting is live since mkw-recomp b8fcff96). So that nobody's frame rate
+// changes by itself, a value one of them wrote goes back to the console's 2, once: what the row itself chose stays (the
+// menu turns Quality to Custom then), and so does dynamic. The PS5's presets leave the detail distance alone now.
+static void detail_from_preset(void) {
+    static const char *const preset[] = {"low", "1", "medium", "1.5", "high", "3", "ultra", "4"};
+    const char *q = cfg_get("MKWMP_QUALITY"), *d = cfg_get("MKWMP_DETAIL_DISTANCE");
+    for (int i = 0; q && d && i < 8; i += 2)
+        if (!strcmp(q, preset[i]) && !strcmp(d, preset[i + 1])) {
+            rt_log("detail distance: %s came from the %s preset, never applied here: the console's again", d, q);
+            cfg_set("MKWMP_DETAIL_DISTANCE", "2");
+            if (!cfg_save()) rt_log("detail distance: mkwmp.ini not written: the console's this run only");
+            return;
+        }
+}
+#endif
+
 // With main relocated, before the game runs
 void lod_distance_init(uint64_t patch_page) {
+#ifdef __PROSPERO__
+    detail_from_preset();
+#endif
     const RtVersion *v = rt_version();
     if ((v->number == 180 || v->number == 190) && cfg_bool("MKWMP_LOD_READ")) {
         uint64_t *ptrs = (uint64_t *)(uintptr_t)(patch_page + READER_PTR);

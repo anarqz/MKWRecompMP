@@ -274,3 +274,25 @@ To know: `native/probe/src/hacks.h` (outside ps5/, not touched) still says the P
 counts on the runtime's lock for them, which this batch gives the PS5. Finish (X) and the HUD (L) name the game's
 buttons in their descriptions: Square and L1 on a DualSense. Not seen on the console yet: F6 or L3 + Square in a race,
 the laps, each item choice, L3 + L1 in a race and in photo mode, players 2 to 4 kept, and all of them refused online.
+### Fixes after batch 3b (30/12/2026, from Fable's review of d073a366 and 6f6961d9)
+
+- **The "until" fix of d073a366 was too broad** (`input/input_script.c`): it also kept lines waiting for their node's
+  first start, which upstream cancels, so MKWMP_QUICK_RACE's `PartsSelectEx+180 A 4320000 90 until VSStageSelect`
+  would pulse A for hours if VSStageSelect came first. Only a line waiting for a later start (`Node*n+`, n > 1) is
+  left alone now; test "until first, node later".
+- **The detail distance on 1.9.0, neutral for those who had it.** The setting's default is "2", the console's 1x (the
+  scale is the game's LODDistanceRatio, 2 in 1.0.0; the row shows it halved), and `mkwmp.ini.ps5` sets none. But the
+  Quality presets wrote 1, 1.5, 3 or 4, which 1.9.0 never applied before batch 3a (it reads LODDistanceRatio and does
+  not use it): players on Low, Medium, High or Ultra would have got 0.5x to 2x LOD, unmeasured on the PS5. On the PS5
+  the presets leave it at 2 now, and a value a preset wrote (Quality still on that preset) goes back to 2 once, at
+  start (`lod_distance.c` `detail_from_preset`); a value chosen in the row turns Quality to Custom, so it stays, and so
+  does `dynamic`.
+- **Online, stricter than upstream (PS5 only).** While the hacks' lock is held: the detail distance is the console's
+  for every reader (a fixed value scales all 20, and nothing proves them all draw-only; `dynamic` stays, it scales only
+  the two kinds that draw), and the end credits' set `credits` is off (`lock.c` `hacks_lock_poll`, once per present:
+  nobody checked that the Knockout Tour's ceremony does not share main+0x1d5f380, and a player watching the credits
+  alone after an online tour would be kicked as idle). Both come back when the lock is released. Tests for both.
+- **To bring back with batch 4's page marks:** the `mem_mark` calls left out of `movie_rate.c` (`host_movie_room`,
+  `host_credits_count`), `classic.c` `live_scan` and `race.c` (the laps and the roulette's mask).
+- **MKWMP_GP_RACE 3 or 4** leaves its cups' groups fewer than LIVE_MIN slots, so Classic does not switch them live,
+  as upstream: harmless online, which plays no Grand Prix cups.

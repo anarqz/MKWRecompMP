@@ -61,4 +61,7 @@ void classic_poll(void);                   // menu.cpp, each frame: a setting ch
 // returns the MKW_HACK_* on since the start that no lock takes back (the seed, the logic rate).
 int hacks_locked(void);
 int hacks_lock(int on);
+#ifdef __PROSPERO__
+void hacks_lock_poll(void);   // (ps5) once per game present: the credits set off while locked (lock.c)
+#endif
 int seed_used(void);        // seed.c: a seed came from MKWMP_SEED this run

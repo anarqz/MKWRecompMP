@@ -139,9 +139,15 @@ static void tab_screen(float scale) {
 // the Radeon 660M and the GTX 1050 Ti (its PLAN).
 static const char *const kQualityKeys[] = {"MKWMP_ANISO", "MKWMP_TEX_QUALITY", "MKWMP_DETAIL_DISTANCE", "MKWMP_SHADOW_SIZE"};
 static const struct { const char *name; const char *v[4]; } kPresets[] = {
+#ifdef __PROSPERO__   // (ps5) the detail distance stays the console's: unmeasured here (core/boot/lod_distance.c)
+    {"low", {"game", "quarter", "2", "1024"}},     {"medium", {"game", "half", "2", "2048"}},
+    {"console", {"game", "full", "2", "console"}}, {"high", {"8", "full", "2", "4096"}},
+    {"ultra", {"16", "full", "2", "4096"}},
+#else
     {"low", {"game", "quarter", "1", "1024"}},     {"medium", {"game", "half", "1.5", "2048"}},
     {"console", {"game", "full", "2", "console"}}, {"high", {"8", "full", "3", "4096"}},
     {"ultra", {"16", "full", "4", "4096"}},
+#endif
 };
 enum { NPRESETS = sizeof kPresets / sizeof *kPresets };
 
@@ -192,7 +198,12 @@ static void tab_graphics(float scale) {
         char text[5][64];
         const char *names[6] = {menu_text(UI_MENU_TEX_QUALITY_DYNAMIC), text[0], text[1], text[2], text[3], text[4]};
         for (int i = 0; i < 5; i++) snprintf(text[i], sizeof text[i], "%s (%gx)", menu_text(level[i]), atof(vals[i + 1]) / 2);
-        opt_choice_list("MKWMP_DETAIL_DISTANCE", UI_MENU_DETAIL, vals, names, 6, UI_MENU_DETAIL_DESC);
+        bool chose = opt_choice_list("MKWMP_DETAIL_DISTANCE", UI_MENU_DETAIL, vals, names, 6, UI_MENU_DETAIL_DESC);
+#ifdef __PROSPERO__   // (ps5) the row's own choice: lod_distance.c detail_from_preset never takes it for a preset's
+        if (chose) cfg_set("MKWMP_QUALITY", "custom");
+#else
+        (void)chose;
+#endif
         if (!strcmp(cfg_value("MKWMP_DETAIL_DISTANCE"), "dynamic")) opt_text(UI_MENU_DETAIL_DYNAMIC);
     }
     {   // the cascaded shadow map size (core/boot/patches.c, set shadow)
