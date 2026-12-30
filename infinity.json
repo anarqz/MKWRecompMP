@@ -14,7 +14,7 @@
   "channel": "official",
   "name": "Mario Kart World",
   "short_name": "MKW",
-  "version": "0.1.26",
+  "version": "0.1.29",
   "soon_tabs": [
     {
       "id": "events",
@@ -95,19 +95,19 @@
     "windows-x64": [
       {
         "repo": "adriadam10/mkw-recomp",
-        "tag": "v0.1.26",
-        "name": "mkw-recomp-0.1.26-windows-x64.zip",
-        "size": 229577550,
-        "sha256": "4545d0300fa94aa9147d9595b17e386f7dba881896f9e5200bec083df735bdb3",
+        "tag": "v0.1.29",
+        "name": "mkw-recomp-0.1.29-windows-x64.zip",
+        "size": 238602739,
+        "sha256": "6b1108a37fac9868ed40d75f708cef4dfe543615c8b62d9c91806009bedfb931",
         "kind": "zip",
         "strip": "mkw-recomp/"
       },
       {
         "repo": "adriadam10/mkw-recomp",
-        "tag": "v0.1.26",
-        "name": "mkw-recomp-0.1.26-windows-x64-noavx2.zip",
-        "size": 229434957,
-        "sha256": "775daa9bb2bdc82fb11cc09141f02cf5d2f1e6cc7dbeaa28aa71048c8c9fb0c9",
+        "tag": "v0.1.29",
+        "name": "mkw-recomp-0.1.29-windows-x64-noavx2.zip",
+        "size": 238591825,
+        "sha256": "2df8b6ee45619c8ca7382292e4056bcfc001d0cb42b750456805198c87f589d3",
         "kind": "zip",
         "strip": "mkw-recomp/",
         "avx2": false
@@ -116,18 +116,18 @@
     "linux-x64": [
       {
         "repo": "adriadam10/mkw-recomp",
-        "tag": "v0.1.26",
-        "name": "mkw-recomp-0.1.26-x86_64.AppImage",
-        "size": 243509752,
-        "sha256": "f22d9caba189f25a4e2320dc597a79478e0358af55b701b5754db0761207a1ac",
+        "tag": "v0.1.29",
+        "name": "mkw-recomp-0.1.29-x86_64.AppImage",
+        "size": 252021240,
+        "sha256": "b2b9f65a474f0bc39a88d6e85ae2ed0ce05b089b8da65ed757d9fa9c721fd0ee",
         "kind": "appimage"
       },
       {
         "repo": "adriadam10/mkw-recomp",
-        "tag": "v0.1.26",
-        "name": "mkw-recomp-0.1.26-x86_64-noavx2.AppImage",
-        "size": 243390968,
-        "sha256": "90742c127adf26b876bc4bc8d75990943aa004dea3e50cef1d173c8d33818790",
+        "tag": "v0.1.29",
+        "name": "mkw-recomp-0.1.29-x86_64-noavx2.AppImage",
+        "size": 251992568,
+        "sha256": "0d32d04486f615e3d1c66c17570a85be75b2de6d4461d1a396a30635df28b55b",
         "kind": "appimage",
         "avx2": false
       }
@@ -135,10 +135,10 @@
     "linux-arm64": [
       {
         "repo": "adriadam10/mkw-recomp",
-        "tag": "v0.1.26",
-        "name": "mkw-recomp-0.1.26-aarch64.AppImage",
-        "size": 151783944,
-        "sha256": "5bb145700919eb198438bbab725916ed04693ed8dc966f486c2507f2faeb9866",
+        "tag": "v0.1.29",
+        "name": "mkw-recomp-0.1.29-aarch64.AppImage",
+        "size": 160221704,
+        "sha256": "a7634f7d881be760664e9647d090be1e443b77179ec4bb0a85dc428e8d8cde3c",
         "kind": "appimage",
         "avx2": false
       }
