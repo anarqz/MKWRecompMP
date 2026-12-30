@@ -2878,7 +2878,30 @@ extern uint64_t nvn_agl_tex_pool_base, nvn_agl_tex_pool_size;
 #include "version.h"   // rt_main_addr, rt_version
 // (MKWMP, 1.9.0) The walks below read 1.8.0's main addresses (vtables, the heap roots): another version's main
 // has other data there, so they run only on 1.8.0 (the texture pool is found on 1.8.0 only too, nvn_api_core.c).
-static int heap_walks_known(void) { return rt_version()->number == 180; }
+// 1.9.0 (read in its main, 2026-12-29): the roots are the global the root heap's creation main+0xcf71d8 appends to; the
+// ExpHeap vtable is the one its constructor main+0x6641c0 (called by expheap_create) stores; the texture heap's two are
+// stored by main+0xf0dc74 and main+0xf0ddb4. The object, descriptor and block offsets in that code are 1.8.0's.
+typedef struct { int number; uint64_t roots, exp_vt, tex_vt, tex_vt_base; } HeapAddrs;
+static const HeapAddrs *heap_addrs(void) {
+    static const HeapAddrs known[] = {
+        {180, 0x37be5f0, 0x363a300, 0x363d030, 0x363d120},
+        {190, 0x37efd50, 0x366d1f8, 0x366ff28, 0x3670018},
+    };
+    int v = rt_version()->number;
+    for (size_t i = 0; i < sizeof known / sizeof *known; i++)
+        if (known[i].number == v) return &known[i];
+    return NULL;
+}
+static int heap_walks_known(void) { return heap_addrs() != NULL; }
+static int th_rd(uint64_t a, uint64_t *out);
+// The texture heap's control object: one of its two vtables, and both sentinels marked as such, else hands off.
+static int texheap_open(uint64_t h, uint64_t *vt, uint64_t *mbase, uint64_t *msize, uint64_t *head, uint64_t *tail) {
+    const HeapAddrs *k = heap_addrs();
+    uint64_t a = 0, b = 0;
+    return k && th_rd(h, vt) && (*vt == rt_main_addr(k->tex_vt) || *vt == rt_main_addr(k->tex_vt_base)) &&
+           th_rd(h + 0x1c18, mbase) && th_rd(h + 0x1c20, msize) && th_rd(h + 0x1bc8, head) && th_rd(h + 0x1bd0, tail) &&
+           th_rd(*head, &a) && th_rd(*tail, &b) && (uint32_t)a == 0xad000d1eu && (uint32_t)b == 0xad000d1eu;
+}
 // p283: a descriptor in a parked or packed unit is read through plat_mem_peek_unit (no wake), one unit cached per walk
 // (th_walk_begin): p282b's walk stopped at min ~20 when the heap's descriptors had been parked. Reclaimer thread only.
 static uint8_t *th_buf;
@@ -2928,8 +2951,7 @@ static void ps5_texheap_census(void) {
     last = now;
     th_walk_begin();
     uint64_t h = (base + size + 7) & ~7ull, vt = 0, mbase = 0, msize = 0, d = 0, tail = 0, t0 = plat_now_ns();
-    if (!th_rd(h, &vt) || (vt != rt_main_addr(0x363d030) && vt != rt_main_addr(0x363d120)) || !th_rd(h + 0x1c18, &mbase) ||
-        !th_rd(h + 0x1c20, &msize) || !th_rd(h + 0x1bc8, &d) || !th_rd(h + 0x1bd0, &tail)) {
+    if (!texheap_open(h, &vt, &mbase, &msize, &d, &tail)) {
         rt_logf("mem: texture heap t=%u: no control object at %#llx (vtable %#llx)\n", now, (unsigned long long)h,
                 (unsigned long long)vt);
         return;
@@ -3092,7 +3114,7 @@ static void ps5_heap_census(void) {
     if (!on || now < 60 || now < last + 120 || !heap_walks_known()) return;
     last = now;
     th_walk_begin();
-    uint64_t t0 = plat_now_ns(), roots = rt_main_addr(0x37be5f0), exp_vt = rt_main_addr(0x363a300), cnt = 0, arr = 0;
+    uint64_t t0 = plat_now_ns(), roots = rt_main_addr(heap_addrs()->roots), exp_vt = rt_main_addr(heap_addrs()->exp_vt), cnt = 0, arr = 0;
     hc_n = 0;
     if (th_rd(roots, &cnt) && th_rd(roots + 8, &arr))
         for (int32_t i = 0; i < (int32_t)(uint32_t)cnt && i < 64; i++) {
@@ -3140,7 +3162,7 @@ static int heapfree_on(void) {
 }
 static int heapfree_collect(uint64_t (*out)[2], int max) {
     if (!heap_walks_known()) return 0;
-    uint64_t roots = rt_main_addr(0x37be5f0), exp_vt = rt_main_addr(0x363a300), cnt = 0, arr = 0;
+    uint64_t roots = rt_main_addr(heap_addrs()->roots), exp_vt = rt_main_addr(heap_addrs()->exp_vt), cnt = 0, arr = 0;
     th_walk_begin();
     hc_collect = 1, hc_out = out, hc_out_n = 0, hc_out_max = max, hc_n = 0;
     if (th_rd(roots, &cnt) && th_rd(roots + 8, &arr))
@@ -3193,8 +3215,7 @@ static void texfree_refresh(uint32_t now) {   // the free blocks, read only (th_
     if (!base) break;
     th_walk_begin();
     uint64_t h = (base + size + 7) & ~7ull, vt = 0, mbase = 0, msize = 0, d = 0, tail = 0;
-    if (!th_rd(h, &vt) || (vt != rt_main_addr(0x363d030) && vt != rt_main_addr(0x363d120)) || !th_rd(h + 0x1c18, &mbase) ||
-        !th_rd(h + 0x1c20, &msize) || !th_rd(h + 0x1bc8, &d) || !th_rd(h + 0x1bd0, &tail))
+    if (!texheap_open(h, &vt, &mbase, &msize, &d, &tail))
         break;
     uint64_t lo = mbase, hi = mbase + msize, last_end = mbase;
     for (uint64_t blocks = 0; d != tail && texfree_n < TEXFREE_MAX && blocks < 1000000; blocks++) {

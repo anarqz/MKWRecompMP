@@ -302,8 +302,10 @@ static void own_storage_give_back(const void *mem) {
 // (MKWMP_PS5_TEXHEAP_CENSUS) walks the compactible heap that manages it. Read only: the frame chain, three links at most.
 uint64_t nvn_agl_tex_pool_base, nvn_agl_tex_pool_size;
 static void agl_tex_pool_note(const Cpu *c, const pool_t *o) {
-    if (o->size < (1ull << 30) || rt_version()->number != 180) return;
-    uint64_t want = rt_main_addr(0xb2d9c8), fp = c->x[29];
+    int v = rt_version()->number;
+    // 1.9.0: the same call in agl::TextureDataMgr::InitializeHeap, main+0xb96e60 (its return, as 1.8.0's, at +0x108)
+    if (o->size < (1ull << 30) || (v != 180 && v != 190)) return;
+    uint64_t want = rt_main_addr(v == 190 ? 0xb96f68 : 0xb2d9c8), fp = c->x[29];
     for (int k = 0; k < 3 && fp && !(fp & 7) && plat_mem_readable(fp, 16); k++) {
         uint64_t next = *(const uint64_t *)(uintptr_t)fp, lr = *(const uint64_t *)(uintptr_t)(fp + 8);
         if (lr == want) {
