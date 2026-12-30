@@ -1,0 +1,51 @@
+# tests/runtime
+
+Pieces of `runtime/` built alone: audio, controllers, memory caps, settings and the menu's texts.
+
+| File | What it checks |
+|---|---|
+| `test_ui_text.py` | The menu's text catalogs (`i18n/`): the English template has every id of `ui_text.h`, each `.po` is up to date with it, and each translation keeps the English's printf conversions in order (a swapped `%s`/`%d` would make printf read the wrong argument) |
+| `test_switch2.py` | The Switch 2 controllers' Bluetooth LE protocol (`runtime/input/switch2_proto.h`): mkw-neo's test (`t_switch2.c`, reports recorded from real Joy-Con 2s) built against our copy |
+| `test_cfg.py` | Every setting the in-game menu writes to `mkwmp.ini` is a key `runtime/core/base/cfg.c` reads back (#168: `HDR` was dropped as unknown) |
+| `test_defaults.py` | The memory caps a player gets with nothing set (`runtime/gfx/vk/device/vk_defaults.c`), built alone and checked on the GPUs players reported: the Radeon 660M keeps its measured caps, a large discrete GPU is not held to them (issue #31) |
+| `test_gfx9_block_ca.py` | The GFX9 RADV guard on block-view COLOR_ATTACHMENT (`runtime/gfx/vk/tex/vk_tex_gfx9.c`), built alone: RADV's pre-RDNA maxImageDimension3D of 2048 skips COLOR_ATTACHMENT for a 3D block-compressed image with mips and depth in blocks (the shape addrlib's swizzle filter empties into a SIGTRAP, the Vega 7 crash of #385), and RDNA, other drivers, 2D, one mip and shallow depth keep their block views |
+| `test_lazy_pool.py` | Lazy Vulkan pool backing (`vk_mem_back.c`), built with the allocation stubbed: failed backing counts once and successful backing publishes the buffer without counting a failure |
+| `test_audio_update.py` | The actual audren RequestUpdate parser (`runtime/audio/audren.c`, its section cut out and built alone) with synthetic REV11/REV15 records: zeroed unused slots cannot reset playing voice 0, freed slots stop, reused slots reset and output status stays with its slot |
+| `test_adpcm.py` | DSP-ADPCM voices (`runtime/audio/audio_mixer.c`, its voice decoding cut out and built alone) against an exact decode of random buffers (`t_adpcm.c`): with a context on every buffer, loops included, the output is the exact decode; without contexts at most a few samples differ (a slot refilled before the walk decoded its last samples); high pitch and sample rate cross more than 128 input samples at once; each sample is decoded about once (#331) |
+| `test_power.py` | Xbox pads on Linux's xone driver (`runtime/input/linux_power.c`, built alone with `t_power.c`): the sysfs level band reads as High/Medium/Low, never a percent; charging, full, no battery pack (wired) and per-pad order; a non-Xbox pad never takes an Xbox level; the laptop battery is ignored |
+| `test_nup.py` | The runtime's `.nup` reader (`runtime/sdk/fs/nup.c`, built alone with `t_nup.c`) against the setup's (`tools/prepare/nup.py`) on packages of several titles, as Eglantine's `--pack-nup` writes the base game and an update: the same files, the update's over the base's, its ExeFS whole, DLC and the table's order ignored, a package of one title as before |
+| `test_framegen.py` | Frame generation's factor (`runtime/gfx/vk/device/vk_framegen.c`, its selector cut out and built alone with the display stubbed): the 120 fps target (60 x2, 30 x4) on 60-240 Hz and fractional refreshes, the swapchain's room, the uneven-refresh note with and without VRR, movies and turbo, and the existing Automatic and fixed factors |
+| `test_scene_order.py` | The haze map's draw waits for the main view's scene block (`core/boot/scene_order.c`, whole, with a game made of a few words of memory): ready, late, never there, another pass, `MKWMP_SCENE_ORDER=0` |
+| `test_path_score.py` | The score of a stretch of the course against its paths (`core/boot/path_score.c`): the results' hash on a made-up course is the game's, and both patch tables send the one call to its slot |
+| `test_curve_thin.py` | Which samples of a recorded curve to keep (`core/boot/curve_thin.c`): within the tolerance, the budget, NaNs, and every patched call goes to its kind's slot |
+| `test_main_crash.py` | The crash report (`core/boot/main.c`): a second thread that faults meanwhile waits for it, a fault inside it ends it, and the lifted function of an address |
+| `test_fps_auto.py` | `MKWMP_FPS=auto`'s controller (`core/boot/fps_auto.c`) on model frame series: steady intervals, stalls, frames the pacer catches up, the way back to a faster interval |
+| `test_kernel_svc.py` | Thread SVCs (`core/kernel/kernel_svc.c`) against Atmosphère's: a new thread starts with its creator's FPCR, core masks and ideal cores |
+| `test_hostfn.py` | What `call_original` runs under a plugin's override (`cpu/hostfn.c`): the runtime's own replacement of that name when it has one, the game's function otherwise |
+| `test_classic.py` | Classic Grand Prix (`core/hacks/classic.c`): a place its scan found is checked again before it is written, and pages the game frees meanwhile are left out |
+| `test_romfs_mods.py` | Mods over the RomFS (`sdk/fs/romfs.c`): one that does not fit this copy of the game is left out with a log line and the next still loads |
+| `test_fs_host_nested.py` | Folders inside the save that are not the game's are not listed (`sdk/fs/fs_host.c`) |
+| `test_ov_math.py` | The host `powf` (`sdk/ov/powf_usual.h`): a hash of a million results that were the SDK's bits, and the cases left to the SDK |
+| `test_ov_mem.py` | The host `memset` (`sdk/ov/ov_mem.c`): exactly the bytes asked, and what it wrote reported |
+| `test_ov_media.py` | Decoded Opus keeps the audio tag of its input (`sdk/ov/ov_media.c`), a failed decode tags nothing |
+| `test_audio_route.py` | (MKWMP) The plugins' sound routes (`audio/audio_route.c`): patterns and exclusions, refusals, the ring's modes, catch-up and overflow |
+| `test_audio_tags.py` | Music, effects and voices told apart by the file the samples came from (`audio/audio_tags.c`): names, BARS archives, copies and the page bitmap |
+| `test_audio_mixer_depth.py` | The order the submixes are folded in (`audio/audio_mixer.c` `mix_depths`), splitters and loops included |
+| `test_audio_reverb.py` | Reverb3d's 5.1 centre output (`audio/audio_reverb.c`) |
+| `test_audio_reverb_early.py` | Reverb3d's surround early reflections: each delay tap to its channel and the LFE |
+| `test_tex_deswizzle.py` | Block-linear copies (`gfx/nvn/tex/tex_deswizzle.c`) byte by byte against a reference written from the layout, partial GOBs and boxes included |
+| `test_vk_submit_retry.py` | A submission refused for lack of memory is made again (`gfx/vk/device/vk_submit_retry.c`), up to 5 s; another error is returned at once |
+| `test_vk_exec_par_late.py` | A chunk thread late from a finished job takes nothing of the next (`gfx/vk/exec/vk_exec_par.c` `take_chunks`) |
+| `test_vk_exec_rt.py` | Which targets count as recently rendered, so that a draw may be skipped while its pipeline builds, and an sRGB or UNORM descriptor's own view format (`gfx/vk/exec/vk_exec_rt.c`) |
+| `test_vk_mem_upload_oom.py` | A staging buffer that finds memory full waits for no lock whose holder waits for it (`vk_mem_upload.c`, `vk_sync.c`, `vk_mem_log.c`, `vk_texture.c`), the locks scripted |
+| `test_vk_texture.py` | sRGB and UNORM descriptors of one address share one image, and which entry a slot shows (`gfx/vk/tex/vk_texture.c`, `vk_tex_alias.c`, `vk_tex_slots.c`) |
+
+C sources the tests here build with the compiler at hand and run:
+
+| File | Built by | What it checks |
+|---|---|---|
+| `t_switch2.c` | `test_switch2.py` | The Switch 2 controllers' protocol (`runtime/input/switch2_proto.h`): from seedds/mkw-neo (MIT), with reports and replies recorded from a left and a right Joy-Con 2 |
+| `t_audio_update.c` | `test_audio_update.py` | Voice slots in RequestUpdate: `audren.c`'s update section (`request.inc`, cut out by the test) with the mixer and platform stubbed |
+| `t_nup.c` | `test_nup.py` | Lists a package's files as `nup.c` gives them to the RomFS (the platform layer stubbed on stdio); `t_nup PACKAGE count` only counts them, also on a real package |
+| `t_adpcm.c` | `test_adpcm.py` | DSP-ADPCM voices: `audio_mixer.c`'s voice decoding (`voice.inc`, cut out by the test) against an exact decode of the same random buffers, five sample rates, seven pitches up to 3.9 (plus a high-rate case at 192 kHz and pitch 64), with and without contexts; prints output samples, wrong samples and decodes |
+| `t_power.c` | `test_power.py` | Xbox batteries on xone: `linux_power.c` against a fake sysfs tree; prints found, state, percent and coarse |

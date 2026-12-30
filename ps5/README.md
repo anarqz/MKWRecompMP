@@ -65,7 +65,8 @@ not been tried without the swap. They lower the picture's quality. With the game
 | `installer/` | the installer: `app.py` (the window), `console.py` (the PS5: FTP and ShadowMountPlus), `builder.py` (the build on the PC), `machine.py` (what differs between Windows and Linux), `make.py` (makes the `.exe` and the `.AppImage`), `image/` (makes the ready Linux), `tests/` |
 | `build/` | `build.sh`: a `.nup` to `PPSA99180.ffpkg`. `toolchain.sh`: the tools it needs, on a Linux of yours |
 | `toolchain/` | the PS5 compiler, libraries and Vulkan driver, and how the title is linked |
-| `port/` | the game's port: the recompiler (`recomp/`), the shader translator (`sm86/`, `tools/shaders/`) and what the game runs on (`runtime/`) |
+| `port/` | the game's port: the recompiler (`recomp/`), the shader translator (`sm86/`, `tools/shaders/`) and what the game runs on (`runtime/`). Its tests: [`port/tests/`](port/tests/README.md) |
+| `patches/` | changes to the Vulkan driver made while porting, kept as a record; the build does not apply them ([README](patches/README.md)) |
 | `mods/ds5experience/` | DS5Experience, a mod of the PS5's own built into the title: the DualSense's adaptive triggers and speaker, with a tab of its own, **DualSense 5** ([README](mods/ds5experience/README.md)) |
 | `sce_sys/`, `mkwmp.ini.ps5` | the title's name and art, and the settings of a first start |
 

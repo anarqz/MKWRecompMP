@@ -37,7 +37,7 @@ PARTS = [
     (NPLN, "npln/", ["LICENSE", "ADDITIONAL-TERMS.md", "mod-core"]),
     (SDK, "infinity-sdk/", ["LICENSE", "include", "parts", "ps5"]),
 ]
-SKIP = ("native/probe/tests/", "native/probe/i18n/src/", "infinity-sdk/parts/tests/")
+SKIP = ("ps5/port/tests/", "native/probe/tests/", "native/probe/i18n/src/", "infinity-sdk/parts/tests/")
 FORBIDDEN = {b"NSO0": "a Switch program", b"NUP\x01": "a game package", b"\x4f\x15\x3d\x1d": "a PS5 program"}
 
 
