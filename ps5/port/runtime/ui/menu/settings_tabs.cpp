@@ -198,12 +198,10 @@ static void tab_graphics(float scale) {
         char text[5][64];
         const char *names[6] = {menu_text(UI_MENU_TEX_QUALITY_DYNAMIC), text[0], text[1], text[2], text[3], text[4]};
         for (int i = 0; i < 5; i++) snprintf(text[i], sizeof text[i], "%s (%gx)", menu_text(level[i]), atof(vals[i + 1]) / 2);
-        bool chose = opt_choice_list("MKWMP_DETAIL_DISTANCE", UI_MENU_DETAIL, vals, names, 6, UI_MENU_DETAIL_DESC);
-#ifdef __PROSPERO__   // (ps5) the row's own choice: lod_distance.c detail_from_preset never takes it for a preset's
-        if (chose) cfg_set("MKWMP_QUALITY", "custom");
-#else
-        (void)chose;
+#ifdef __PROSPERO__   // (ps5) the console's distance applies under the hacks' lock (core/boot/lod_distance.c)
+        locked_next();
 #endif
+        opt_choice_list("MKWMP_DETAIL_DISTANCE", UI_MENU_DETAIL, vals, names, 6, UI_MENU_DETAIL_DESC);
         if (!strcmp(cfg_value("MKWMP_DETAIL_DISTANCE"), "dynamic")) opt_text(UI_MENU_DETAIL_DYNAMIC);
     }
     {   // the cascaded shadow map size (core/boot/patches.c, set shadow)
@@ -567,7 +565,11 @@ static void tab_hacks(float scale) {
     opt_choice("MKWMP_QUICK_RACE", UI_MENU_QUICK_RACE, quick, 4, UI_MENU_QUICK_RACE_DESC);
     // (MKWMP) the PS5 had no row here (F3 / F4 of a keyboard); (mkw-recomp ab8ba75f) L3 + L2 and L3 + R1 now
     locked_next();
+#ifdef __PROSPERO__   // no F3 / F4 on a console: L3 + L2, L3 + R1
+    opt_toggle("MKWMP_FREEZE_KEYS", UI_MENU_FREEZE_KEYS, UI_MENU_FREEZE_KEYS_DESC_PS5);
+#else
     opt_toggle("MKWMP_FREEZE_KEYS", UI_MENU_FREEZE_KEYS, UI_MENU_FREEZE_KEYS_DESC);
+#endif
     // (MKWMP, mkw-recomp ab8ba75f) the hacks' keys on the controller (input/input_map.c input_hack_gate)
     locked_next();
 #ifdef __PROSPERO__   // L3 only: the touch pad (Minus) opens this menu
@@ -581,8 +583,14 @@ static void tab_hacks(float scale) {
     opt_choice("MKWMP_HACK_PAD", UI_MENU_HACK_PAD, pad, 3, UI_MENU_HACK_PAD_DESC);
 #endif
     // (MKWMP, mkw-recomp e51b0c90) a race's hacks: inert in a time trial, over LAN and while a plugin locks the hacks
+    // (ps5) no F6 / F7 on a console: the shortcuts' L3 with Switch X (west, Square, in the Xbox layout that
+    // MKWMP_PAD_LAYOUT=auto picks for a DualSense; north, Triangle, in the Nintendo one) and L (L1)
     locked_next();
+#ifdef __PROSPERO__
+    opt_toggle("MKWMP_FINISH_KEY", UI_MENU_FINISH_KEY_PS5, UI_MENU_FINISH_KEY_DESC_PS5);
+#else
     opt_toggle("MKWMP_FINISH_KEY", UI_MENU_FINISH_KEY, UI_MENU_FINISH_KEY_DESC);
+#endif
     locked_next();
     opt_slider("MKWMP_LAPS", UI_MENU_LAPS, 1, 9, UI_MENU_LAPS_DESC, 1, "%.0f");
     static const UiTextId items[] = {UI_MENU_ITEMS_GAME, UI_MENU_ITEMS_NONE, UI_MENU_ITEMS_MUSHROOMS, UI_MENU_ITEMS_SHELLS,
@@ -590,9 +598,16 @@ static void tab_hacks(float scale) {
     locked_next();
     opt_choice("MKWMP_ITEMS", UI_MENU_ITEMS, items, 5, UI_MENU_ITEMS_DESC);
     locked_next();
+#ifdef __PROSPERO__
+    opt_toggle("MKWMP_HUD_KEY", UI_MENU_HUD_KEY_PS5, UI_MENU_HUD_KEY_DESC_PS5);
+#else
     opt_toggle("MKWMP_HUD_KEY", UI_MENU_HUD_KEY, UI_MENU_HUD_KEY_DESC);
+#endif
     row_gp_course();   // (MKWMP, mkw-recomp 0b5ee7e1, 1d7743ad: the first course, the first race, the credits)
     opt_slider("MKWMP_GP_RACE", UI_MENU_GP_RACE, 1, 4, UI_MENU_GP_RACE_DESC, 1, "%.0f");
+#ifdef __PROSPERO__   // (ps5) the credits set is off under the hacks' lock (core/hacks/lock.c hacks_lock_poll)
+    locked_next();
+#endif
     opt_toggle("MKWMP_SHOW_CREDITS", UI_MENU_SHOW_CREDITS, UI_MENU_SHOW_CREDITS_DESC);
     opt_toggle("MKWMP_CLASSIC_GP", UI_MENU_CLASSIC_GP, UI_MENU_CLASSIC_GP_DESC);
     opt_toggle("MKWMP_CLASSIC_VS", UI_MENU_CLASSIC_VS, UI_MENU_CLASSIC_VS_DESC);

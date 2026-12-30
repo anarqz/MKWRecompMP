@@ -168,10 +168,11 @@ msgstr "왼쪽 스틱 누르기 + R2, L2, R1"
 msgctxt "UI_MENU_HACK_PAD_DESC_PS5"
 msgid ""
 "Turbo and the freeze keys without a keyboard: hold this button and press R2 for turbo, L2 to "
-"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on."
+"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on. "
+"Square finishes the race, L1 hides the HUD."
 msgstr ""
 "키보드 없이 터보와 정지 키를 씁니다. 이 버튼을 누른 채 R2로 터보, L2로 정지, R1로 한 프레임 진행합니다. 게임은 이 조합을 받지 않습니다. 해당 기능이 켜져 있을 "
-"때만 작동합니다."
+"때만 작동합니다. 네모 버튼은 레이스를 끝내고, L1은 HUD를 숨깁니다."
 
 msgctxt "UI_MENU_FINISH_KEY"
 msgid "Finish the race key"
@@ -229,6 +230,39 @@ msgctxt "UI_MENU_HUD_KEY_DESC"
 msgid ""
 "F7 hides the HUD of the race and shows it again. On the controller, the shortcuts' button and L."
 msgstr "F7을 누르면 레이스 HUD가 사라지고 다시 누르면 나타납니다. 컨트롤러에서는 단축 버튼과 L."
+
+#. (PS5)
+msgctxt "UI_MENU_FREEZE_KEYS_DESC_PS5"
+msgid "Hold L3 and press L2 to freeze, R1 for one more frame. Needs Controller shortcuts on."
+msgstr "L3을 누른 채 L2로 정지, R1로 한 프레임 진행합니다. 컨트롤러 단축키가 켜져 있어야 합니다."
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_PS5"
+msgid "Finish the race shortcut"
+msgstr "레이스 끝내기 단축키"
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press Square to end the race you are in: everyone finishes in the "
+"order they are going. (Triangle with the Nintendo button layout.) Needs Controller shortcuts on. "
+"Not in time trials or online."
+msgstr ""
+"L3(왼쪽 스틱 누르기)을 누른 채 네모 버튼을 누르면 진행 중인 레이스가 끝나고 모두 현재 순위대로 골인합니다. (Nintendo 버튼 배치에서는 세모 버튼.) 컨트롤러 "
+"단축키가 켜져 있어야 합니다. 타임 어택과 온라인에서는 쓸 수 없습니다."
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_PS5"
+msgid "Hide the HUD shortcut"
+msgstr "HUD 숨기기 단축키"
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press L1 to hide the race's HUD, and again to show it. Needs "
+"Controller shortcuts on. Not online."
+msgstr ""
+"L3(왼쪽 스틱 누르기)을 누른 채 L1을 누르면 레이스 HUD가 사라지고 다시 누르면 나타납니다. 컨트롤러 단축키가 켜져 있어야 합니다. 온라인에서는 쓸 수 없습니다."
 
 msgctxt "UI_MENU_GP_COURSE"
 msgid "First course of each cup"

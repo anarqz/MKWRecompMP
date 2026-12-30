@@ -102,27 +102,26 @@ static void host_lod_prepare(Cpu *c) {
 void lod_distance_host(uint64_t patch_page) { rt_register_host(patch_page + LOD_DISTANCE_HOST, host_lod_prepare); }
 
 #ifdef __PROSPERO__
-// (ps5) The Quality presets wrote 1, 1.5, 3 or 4 here before 2.1.11, which 1.9.0 never applied (it reads
-// LODDistanceRatio and does not use it; the setting is live since mkw-recomp b8fcff96). So that nobody's frame rate
-// changes by itself, a value one of them wrote goes back to the console's 2, once: what the row itself chose stays (the
-// menu turns Quality to Custom then), and so does dynamic. The PS5's presets leave the detail distance alone now.
-static void detail_from_preset(void) {
-    static const char *const preset[] = {"low", "1", "medium", "1.5", "high", "3", "ultra", "4"};
-    const char *q = cfg_get("MKWMP_QUALITY"), *d = cfg_get("MKWMP_DETAIL_DISTANCE");
-    for (int i = 0; q && d && i < 8; i += 2)
-        if (!strcmp(q, preset[i]) && !strcmp(d, preset[i + 1])) {
-            rt_log("detail distance: %s came from the %s preset, never applied here: the console's again", d, q);
-            cfg_set("MKWMP_DETAIL_DISTANCE", "2");
-            if (!cfg_save()) rt_log("detail distance: mkwmp.ini not written: the console's this run only");
-            return;
-        }
+// (ps5) One reset, at the first start of 2.1.11: whatever detail distance mkwmp.ini holds goes back to the console's 2,
+// and MKWMP_LOD_RESET=1 says it was done, so what the player sets afterwards stays. 1.9.0 never applied the setting
+// before (it reads LODDistanceRatio and does not use it; the setting is live since mkw-recomp b8fcff96), so nobody
+// loses a choice they could see, and a Quality preset's 1, 1.5, 3 or 4 from before does not start to change anyone's
+// frame rate. The PS5's presets leave the detail distance at the console's now (ui/menu/settings_tabs.cpp).
+static void detail_reset_once(void) {
+    const char *done = cfg_get("MKWMP_LOD_RESET"), *d = cfg_get("MKWMP_DETAIL_DISTANCE");
+    if (done && strcmp(done, "0")) return;
+    if (d && strcmp(d, "2") && !cfg_from_env("MKWMP_DETAIL_DISTANCE")) {
+        rt_log("detail distance: %s, never applied before this version: the console's again (once)", d);
+        cfg_set("MKWMP_DETAIL_DISTANCE", "2");
+    }
+    cfg_set("MKWMP_LOD_RESET", "1");
+    if (!cfg_save()) rt_log("detail distance: mkwmp.ini not written: the reset runs again at the next start");
 }
 #endif
-
 // With main relocated, before the game runs
 void lod_distance_init(uint64_t patch_page) {
 #ifdef __PROSPERO__
-    detail_from_preset();
+    detail_reset_once();
 #endif
     const RtVersion *v = rt_version();
     if ((v->number == 180 || v->number == 190) && cfg_bool("MKWMP_LOD_READ")) {

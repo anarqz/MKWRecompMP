@@ -178,10 +178,12 @@ msgstr "Sol çubuğa basma + R2, L2, R1"
 msgctxt "UI_MENU_HACK_PAD_DESC_PS5"
 msgid ""
 "Turbo and the freeze keys without a keyboard: hold this button and press R2 for turbo, L2 to "
-"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on."
+"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on. "
+"Square finishes the race, L1 hides the HUD."
 msgstr ""
 "Klavye olmadan turbo ve dondurma tuşları: bu düğmeyi basılı tutup turbo için R2, dondurmak için "
-"L2, bir kare ilerlemek için R1 tuşuna basın. Oyun bu ikiliyi almaz. Yalnızca bu hileler açıkken."
+"L2, bir kare ilerlemek için R1 tuşuna basın. Oyun bu ikiliyi almaz. Yalnızca bu hileler açıkken. "
+"Kare yarışı bitirir, L1 HUD'u gizler."
 
 msgctxt "UI_MENU_FINISH_KEY"
 msgid "Finish the race key"
@@ -243,6 +245,43 @@ msgctxt "UI_MENU_HUD_KEY_DESC"
 msgid ""
 "F7 hides the HUD of the race and shows it again. On the controller, the shortcuts' button and L."
 msgstr "F7 yarışın HUD'unu gizler ve yeniden gösterir. Kumandada kısayol düğmesi ve L."
+
+#. (PS5)
+msgctxt "UI_MENU_FREEZE_KEYS_DESC_PS5"
+msgid "Hold L3 and press L2 to freeze, R1 for one more frame. Needs Controller shortcuts on."
+msgstr ""
+"L3'ü basılı tutup dondurmak için L2'ye, bir kare ilerlemek için R1'e basın. Kumanda kısayolları "
+"açık olmalı."
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_PS5"
+msgid "Finish the race shortcut"
+msgstr "Yarışı bitirme kısayolu"
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press Square to end the race you are in: everyone finishes in the "
+"order they are going. (Triangle with the Nintendo button layout.) Needs Controller shortcuts on. "
+"Not in time trials or online."
+msgstr ""
+"Süren yarışı bitirmek için L3'ü (sol çubuğa basma) basılı tutup Kare'ye basın: herkes bulunduğu "
+"sırayla bitirir. (Nintendo düğme düzeninde Üçgen.) Kumanda kısayolları açık olmalı. Zamana karşı "
+"yarışta ve çevrim içi çalışmaz."
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_PS5"
+msgid "Hide the HUD shortcut"
+msgstr "HUD gizleme kısayolu"
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press L1 to hide the race's HUD, and again to show it. Needs "
+"Controller shortcuts on. Not online."
+msgstr ""
+"Yarışın HUD'unu gizlemek için L3'ü (sol çubuğa basma) basılı tutup L1'e basın; yeniden göstermek "
+"için tekrar basın. Kumanda kısayolları açık olmalı. Çevrim içi çalışmaz."
 
 msgctxt "UI_MENU_GP_COURSE"
 msgid "First course of each cup"

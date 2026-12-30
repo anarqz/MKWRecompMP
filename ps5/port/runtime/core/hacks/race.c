@@ -41,7 +41,8 @@ static uint64_t orig_finished[RT_FINISH_SLOTS];
 
 static int finish_asked(void) {
     uint64_t until = atomic_load_explicit(&finish_until, memory_order_relaxed);
-    return until && frame_step_ticks() < until;
+    // (MKWMP) hacks_apply again, in case the lock came between the order and the racers' finish (Fable's review)
+    return until && frame_step_ticks() < until && hacks_apply();
 }
 
 static void host_finished(Cpu *c, int k) {

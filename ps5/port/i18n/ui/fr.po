@@ -180,11 +180,12 @@ msgstr "Clic du stick gauche + R2, L2, R1"
 msgctxt "UI_MENU_HACK_PAD_DESC_PS5"
 msgid ""
 "Turbo and the freeze keys without a keyboard: hold this button and press R2 for turbo, L2 to "
-"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on."
+"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on. "
+"Square finishes the race, L1 hides the HUD."
 msgstr ""
 "Le turbo et les touches de pause d'image sans clavier : maintenez ce bouton et appuyez sur R2 "
 "pour le turbo, L2 pour figer l'image, R1 pour avancer d'une image. Le jeu ne reçoit pas la paire. "
-"Seulement quand ces astuces sont activées."
+"Seulement quand ces astuces sont activées. Carré termine la course, L1 masque le HUD."
 
 msgctxt "UI_MENU_FINISH_KEY"
 msgid "Finish the race key"
@@ -246,6 +247,43 @@ msgctxt "UI_MENU_HUD_KEY_DESC"
 msgid ""
 "F7 hides the HUD of the race and shows it again. On the controller, the shortcuts' button and L."
 msgstr "F7 masque le HUD de la course et le réaffiche. À la manette, le bouton des raccourcis et L."
+
+#. (PS5)
+msgctxt "UI_MENU_FREEZE_KEYS_DESC_PS5"
+msgid "Hold L3 and press L2 to freeze, R1 for one more frame. Needs Controller shortcuts on."
+msgstr ""
+"Maintenez L3 et appuyez sur L2 pour figer l'image, R1 pour avancer d'une image. Nécessite les "
+"raccourcis de la manette activés."
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_PS5"
+msgid "Finish the race shortcut"
+msgstr "Raccourci pour finir la course"
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press Square to end the race you are in: everyone finishes in the "
+"order they are going. (Triangle with the Nintendo button layout.) Needs Controller shortcuts on. "
+"Not in time trials or online."
+msgstr ""
+"Maintenez L3 (clic du stick gauche) et appuyez sur Carré pour terminer la course en cours : tout "
+"le monde arrive dans l'ordre actuel. (Triangle avec la disposition de boutons Nintendo.) "
+"Nécessite les raccourcis de la manette activés. Pas en contre-la-montre ni en ligne."
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_PS5"
+msgid "Hide the HUD shortcut"
+msgstr "Raccourci pour masquer le HUD"
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press L1 to hide the race's HUD, and again to show it. Needs "
+"Controller shortcuts on. Not online."
+msgstr ""
+"Maintenez L3 (clic du stick gauche) et appuyez sur L1 pour masquer le HUD de la course, et à "
+"nouveau pour le réafficher. Nécessite les raccourcis de la manette activés. Pas en ligne."
 
 msgctxt "UI_MENU_GP_COURSE"
 msgid "First course of each cup"

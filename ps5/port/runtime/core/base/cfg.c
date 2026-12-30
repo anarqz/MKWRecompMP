@@ -64,7 +64,7 @@ static const char *const known[] = {
     "VK_PRESENT", "VK_RECORDER", "VK_SSBO_ALIGN", "VK_SUBGROUP", "VK_SUBGROUP_PIN", "VK_TEX_POOL_BLOCK_MIB", "VK_TEX_POOL_MIN", "VK_VALIDATION", "VOLUME", "MUSIC_VOLUME", "EFFECTS_VOLUME", "VOICE_VOLUME", "VRAM_HEADROOM", "VRAM_LOG", "VRAM_MARGIN", "VS_OUTS",
     "UPDATE_AS", "UPDATE_CHECK", "UPDATE_REPO", "START_SCREEN", "WINDOW_SIZE", "ZSTD_CHECK", "ZSTD_NATIVE",
     "CURVE_CHECK", "CURVE_NATIVE", "PATH_CHECK", "PATH_NATIVE",   // core/boot/curve_thin.c, path_score.c
-    "HIDE_FREE_MAP", "SHOW_CREDITS", "GP_COURSE", "GP_RACE", "MOVIE_RATE_PATCH", "LOD_READ", "LOD_DYNAMIC",   // (MKWMP, mkw-recomp 0.1.29)
+    "HIDE_FREE_MAP", "SHOW_CREDITS", "GP_COURSE", "GP_RACE", "MOVIE_RATE_PATCH", "LOD_READ", "LOD_DYNAMIC", "LOD_RESET",   // (MKWMP, mkw-recomp 0.1.29)
     "KEEP_PLAYERS", "HACK_PAD", "FINISH_KEY", "LAPS", "ITEMS", "HUD_KEY", "RACE_HACKS_PATCH", "HIDE_HUD_PATCH",   // (MKWMP, 0.1.29 batch 3b)
 };
 
@@ -73,7 +73,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"FULLSCREEN", "display"}, {"WINDOW_SIZE", "display"}, {"PERF_OVERLAY", "display"}, {"VK_PRESENT", "display"},
     {"GPU_INDEX", "display"}, {"UPSCALER", "display"}, {"HDR", "display"}, {"SHARPNESS", "display"}, {"PICTURE_FIT", "display"},
     {"DEVICE_PROFILE", "display"}, {"RESOLUTION", "display"}, {"ASPECT", "display"}, {"FPS", "display"}, {"FRAMEGEN", "display"}, {"VRR", "display"}, {"LOW_LATENCY", "display"},
-    {"QUALITY", "graphics"}, {"ANISO", "graphics"}, {"TEX_QUALITY", "graphics"}, {"DETAIL_DISTANCE", "graphics"}, {"SHADOW_SIZE", "graphics"},
+    {"QUALITY", "graphics"}, {"ANISO", "graphics"}, {"TEX_QUALITY", "graphics"}, {"DETAIL_DISTANCE", "graphics"}, {"LOD_RESET", "graphics"}, {"SHADOW_SIZE", "graphics"},
     {"UI_THEME", "display"}, {"UI_CONTRAST", "display"},   // (MKWMP)
     {"MENU_LANG", "language"}, {"LANG", "language"}, {"OPERATION_MODE", "language"}, {"LAN", "language"}, {"LAN_PEERS", "language"},
     {"VOLUME", "audio"}, {"MUSIC_VOLUME", "audio"}, {"EFFECTS_VOLUME", "audio"}, {"VOICE_VOLUME", "audio"}, {"AUDIO_CHANNELS", "audio"}, {"BACKGROUND_MUTE", "audio"},

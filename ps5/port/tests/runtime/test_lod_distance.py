@@ -52,12 +52,16 @@ static int rt_knob(const char *n, const char *d) { (void)n; return atoi(d); }
 static int race_scene_on(void) { return racing; }
 static uint64_t plat_now_ns(void) { return now += views > 2 ? 33333333 : late ? 25000000 : 16666667; }
 static int ov_hid_players(void) { return views; }   // the controller applet's last players
-// (ps5) the hacks' lock, and the settings detail_from_preset reads and writes
-static int locked, saved;
-static const char *quality, *detail;
+// (ps5) the hacks' lock, and the settings detail_reset_once reads and writes
+static int locked, saved, from_env;
+static const char *marker, *detail;
 static int hacks_locked(void) { return locked; }
-static const char *cfg_get(const char *n) { return !strcmp(n, "MKWMP_QUALITY") ? quality : !strcmp(n, "MKWMP_DETAIL_DISTANCE") ? detail : NULL; }
-static void cfg_set(const char *n, const char *v) { if (!strcmp(n, "MKWMP_DETAIL_DISTANCE")) detail = v; }
+static const char *cfg_get(const char *n) { return !strcmp(n, "MKWMP_LOD_RESET") ? marker : !strcmp(n, "MKWMP_DETAIL_DISTANCE") ? detail : NULL; }
+static void cfg_set(const char *n, const char *v) {
+    if (!strcmp(n, "MKWMP_DETAIL_DISTANCE")) detail = v;
+    if (!strcmp(n, "MKWMP_LOD_RESET")) marker = v;
+}
+static int cfg_from_env(const char *n) { return from_env && !strcmp(n, "MKWMP_DETAIL_DISTANCE"); }
 static int cfg_save(void) { return ++saved; }
 static void rt_log(const char *f, ...) { (void)f; }
 static void rt_register_host(uint64_t a, void (*fn)(Cpu *)) { host = a - PAGE < 0x1000 ? fn : NULL; }
@@ -90,10 +94,14 @@ int main(int argc, char **argv) {
         }
         return 0;
     }
-    if (argc > 3 && !strcmp(argv[1], "preset")) {   // (ps5) what a Quality preset wrote before
-        quality = argv[2], detail = argv[3];
-        lod_distance_init(PAGE);
-        printf("%s %d", detail, saved);
+    if (argc > 3 && !strcmp(argv[1], "reset")) {   // (ps5) the one reset: the marker, the stored value ("-": none), [env]
+        marker = strcmp(argv[2], "-") ? argv[2] : NULL, detail = strcmp(argv[3], "-") ? argv[3] : NULL;
+        from_env = argc > 4;
+        for (int run = 0; run < 2; run++) {   // a first start and the one after it
+            lod_distance_init(PAGE);
+            printf("%s %s %d ", detail ? detail : "-", marker ? marker : "-", saved);
+            if (!run) detail = "3";   // the player chooses 1.5x after the reset
+        }
         return 0;
     }
     if (argc > 1 && !strcmp(argv[1], "other")) version.lod_prepare_fn = METHOD + 8;
@@ -188,18 +196,24 @@ def test_dynamic_stays_under_the_lock_on_ps5(ps5: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("quality", "detail", "out"),
+    ("marker", "detail", "env", "out"),
     [
-        ("low", "1", "2 1"),
-        ("medium", "1.5", "2 1"),
-        ("high", "3", "2 1"),
-        ("ultra", "4", "2 1"),
-        ("custom", "3", "3 0"),  # the row's own choice stays
-        ("high", "4", "4 0"),  # not the preset's value: chosen in the row
-        ("high", "dynamic", "dynamic 0"),
-        ("console", "2", "2 0"),
+        ("-", "3", False, "2 1 1 3 1 1"),  # a stale high preset's 1.5x: the console's, then the player's own 3 stays
+        ("-", "4", False, "2 1 1 3 1 1"),
+        ("-", "1", False, "2 1 1 3 1 1"),
+        ("-", "dynamic", False, "2 1 1 3 1 1"),
+        ("-", "2", False, "2 1 1 3 1 1"),
+        ("-", "-", False, "- 1 1 3 1 1"),  # nothing stored: only the marker
+        ("0", "3", False, "2 1 1 3 1 1"),
+        ("1", "3", False, "3 1 0 3 1 0"),  # done before: never again
+        ("-", "4", True, "4 1 1 3 1 1"),  # the environment's value is not the ini's to reset
     ],
 )
-def test_a_value_a_preset_wrote_goes_back_to_the_consoles_on_ps5(ps5: Path, quality: str, detail: str, out: str) -> None:
-    # before 2.1.11 the presets wrote values 1.9.0 never applied: nobody's frame rate changes by itself
-    assert srccut.run(ps5, "preset", quality, detail).stdout.strip() == out
+def test_the_one_reset_of_the_detail_distance_on_ps5(ps5: Path, marker: str, detail: str, env: bool, out: str) -> None:
+    # on 1.9.0 the setting never applied before 2.1.11: nobody loses a choice they could see (coordinator, 30/12/2026)
+    args = ["reset", marker, detail] + (["env"] if env else [])
+    assert srccut.run(ps5, *args).stdout.split() == out.split()
+
+
+def test_no_reset_on_pc(exe: Path) -> None:
+    assert srccut.run(exe, "reset", "-", "3").stdout.split() == ["3", "-", "0", "3", "-", "0"]

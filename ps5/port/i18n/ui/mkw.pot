@@ -163,7 +163,8 @@ msgstr ""
 msgctxt "UI_MENU_HACK_PAD_DESC_PS5"
 msgid ""
 "Turbo and the freeze keys without a keyboard: hold this button and press R2 for turbo, L2 to "
-"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on."
+"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on. "
+"Square finishes the race, L1 hides the HUD."
 msgstr ""
 
 msgctxt "UI_MENU_FINISH_KEY"
@@ -216,6 +217,36 @@ msgstr ""
 
 msgctxt "UI_MENU_HUD_KEY_DESC"
 msgid "F7 hides the HUD of the race and shows it again. On the controller, the shortcuts' button and L."
+msgstr ""
+
+#. (PS5)
+msgctxt "UI_MENU_FREEZE_KEYS_DESC_PS5"
+msgid "Hold L3 and press L2 to freeze, R1 for one more frame. Needs Controller shortcuts on."
+msgstr ""
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_PS5"
+msgid "Finish the race shortcut"
+msgstr ""
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press Square to end the race you are in: everyone finishes in the "
+"order they are going. (Triangle with the Nintendo button layout.) Needs Controller shortcuts on. "
+"Not in time trials or online."
+msgstr ""
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_PS5"
+msgid "Hide the HUD shortcut"
+msgstr ""
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press L1 to hide the race's HUD, and again to show it. Needs "
+"Controller shortcuts on. Not online."
 msgstr ""
 
 msgctxt "UI_MENU_GP_COURSE"

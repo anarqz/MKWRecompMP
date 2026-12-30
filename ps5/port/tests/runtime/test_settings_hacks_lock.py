@@ -15,11 +15,12 @@ import pytest
 import srccut
 
 SOURCE = srccut.ROOT / "runtime/ui/menu/settings_tabs.cpp"
-LOCKED = ["TURBO", "TURBO_SPEED", "SEED", "FREEZE_KEYS", "HACK_PAD", "FINISH_KEY", "LAPS", "ITEMS", "HUD_KEY"]
+LOCKED = ["TURBO", "TURBO_SPEED", "SEED", "FREEZE_KEYS", "HACK_PAD", "FINISH_KEY", "LAPS", "ITEMS", "HUD_KEY",
+          "SHOW_CREDITS"]  # (ps5) the credits set is off under the lock (core/hacks/lock.c hacks_lock_poll)
 
 
-def rows() -> list[str]:
-    return srccut.function(SOURCE, "static void tab_hacks(").splitlines()
+def rows(fn: str = "static void tab_hacks(") -> list[str]:
+    return srccut.function(SOURCE, fn).splitlines()
 
 
 def skippable(line: str) -> bool:
@@ -28,9 +29,10 @@ def skippable(line: str) -> bool:
             or s.endswith(("UI_MENU_ITEMS_RANDOM};",)))
 
 
-@pytest.mark.parametrize("key", LOCKED)
-def test_the_row_is_greyed_out_while_locked(key: str) -> None:
-    lines = rows()
+@pytest.mark.parametrize(("key", "fn"), [(k, "static void tab_hacks(") for k in LOCKED]
+                         + [("DETAIL_DISTANCE", "static void tab_graphics(")])  # (ps5) the console's distance applies
+def test_the_row_is_greyed_out_while_locked(key: str, fn: str) -> None:
+    lines = rows(fn)
     found = [i for i, s in enumerate(lines) if re.search(rf'(opt_\w+|row_set_or_not)\("MKWMP_{key}"', s)]
     assert found, key
     for i in found:

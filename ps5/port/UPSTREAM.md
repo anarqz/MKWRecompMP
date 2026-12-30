@@ -296,3 +296,21 @@ the laps, each item choice, L3 + L1 in a race and in photo mode, players 2 to 4 
   `host_credits_count`), `classic.c` `live_scan` and `race.c` (the laps and the roulette's mask).
 - **MKWMP_GP_RACE 3 or 4** leaves its cups' groups fewer than LIVE_MIN slots, so Classic does not switch them live,
   as upstream: harmless online, which plays no Grand Prix cups.
+### Fixes after Fable's review of b26c9866 and 1c43ca6f (30/12/2026)
+
+- **The shortcuts' texts on a DualSense.** Switch X is the west button, Square, in the Xbox layout that
+  MKWMP_PAD_LAYOUT=auto picks for a DualSense (`sdl_ps5.c` labels east Circle, so `pad_east_a` is 0), and north,
+  Triangle, in the Nintendo one (`input_map.c` NINTENDO_PADS / XBOX_PADS); L is L1. On the PS5 the Finish and Hide the
+  HUD rows are "... shortcut" and say L3 + Square / L1, the Freeze keys row says L3 + L2 / R1 instead of F3 / F4, and
+  the shortcuts' row names Square and L1 too: five new `_PS5` texts and one longer one in the 20 languages, written
+  here (not upstream's). Each says it needs Controller shortcuts on, as nothing else triggers them on a console.
+- **Greyed under the lock (PS5):** Show credits (the set is off then) and Detail distance (the console's applies then).
+- **The detail distance's reset is now one real reset (PS5):** at the first start of 2.1.11 any stored value other
+  than 2 becomes 2, and `MKWMP_LOD_RESET=1` (Graphics section) marks it done, so what the player sets afterwards
+  stays. Quality follows by itself (the menu shows the preset the four values match, Custom otherwise). The earlier
+  check of the Quality key against its preset's value is gone, and so is the detail row's Custom write.
+- `race.c` `finish_asked` tests `hacks_apply()` too; `lock.c` ends with a newline.
+- **Left as it is:** a press script's line that waits for a later start (`Node*n+`, n > 1) of its node keeps its hold
+  through an "until" phase that comes before that start, so if that phase never comes again it holds (and pulses)
+  for its whole length. Telling "this until belongs to the line's cup" from "an earlier one" needs the until phase's
+  occurrence too (`until Node*n`): not small, and no script in ps5/ uses `*n` (only the tests).

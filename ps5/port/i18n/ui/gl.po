@@ -179,10 +179,12 @@ msgstr "Premer panca esquerda + R2, L2, R1"
 msgctxt "UI_MENU_HACK_PAD_DESC_PS5"
 msgid ""
 "Turbo and the freeze keys without a keyboard: hold this button and press R2 for turbo, L2 to "
-"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on."
+"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on. "
+"Square finishes the race, L1 hides the HUD."
 msgstr ""
 "O turbo e as teclas de conxelar sen teclado: mantén este botón e preme R2 para o turbo, L2 para "
-"conxelar e R1 para avanzar unha imaxe. O xogo non recibe a parella. Só con eses hacks activados."
+"conxelar e R1 para avanzar unha imaxe. O xogo non recibe a parella. Só con eses hacks activados. "
+"Cadrado remata a carreira, L1 quita o HUD."
 
 msgctxt "UI_MENU_FINISH_KEY"
 msgid "Finish the race key"
@@ -244,6 +246,43 @@ msgctxt "UI_MENU_HUD_KEY_DESC"
 msgid ""
 "F7 hides the HUD of the race and shows it again. On the controller, the shortcuts' button and L."
 msgstr "F7 quita o HUD da carreira e volve poñelo. Co mando, o botón dos atallos e L."
+
+#. (PS5)
+msgctxt "UI_MENU_FREEZE_KEYS_DESC_PS5"
+msgid "Hold L3 and press L2 to freeze, R1 for one more frame. Needs Controller shortcuts on."
+msgstr ""
+"Mantén L3 e preme L2 para conxelar, R1 para avanzar unha imaxe. Precisa os atallos do mando "
+"activados."
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_PS5"
+msgid "Finish the race shortcut"
+msgstr "Atallo de acabar a carreira"
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press Square to end the race you are in: everyone finishes in the "
+"order they are going. (Triangle with the Nintendo button layout.) Needs Controller shortcuts on. "
+"Not in time trials or online."
+msgstr ""
+"Mantén L3 (clic do stick esquerdo) e preme Cadrado para rematar a carreira en curso: todos acaban "
+"na orde en que van. (Triángulo coa disposición de botóns Nintendo.) Precisa os atallos do mando "
+"activados. Non en contrarreloxo nin en liña."
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_PS5"
+msgid "Hide the HUD shortcut"
+msgstr "Atallo de quitar o HUD"
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press L1 to hide the race's HUD, and again to show it. Needs "
+"Controller shortcuts on. Not online."
+msgstr ""
+"Mantén L3 (clic do stick esquerdo) e preme L1 para quitar o HUD da carreira, e outra vez para "
+"volver poñelo. Precisa os atallos do mando activados. Non en liña."
 
 msgctxt "UI_MENU_GP_COURSE"
 msgid "First course of each cup"

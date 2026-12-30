@@ -164,8 +164,9 @@ msgstr "左搖桿按下 + R2, L2, R1"
 msgctxt "UI_MENU_HACK_PAD_DESC_PS5"
 msgid ""
 "Turbo and the freeze keys without a keyboard: hold this button and press R2 for turbo, L2 to "
-"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on."
-msgstr "不用鍵盤使用加速和暫停鍵：按住此按鈕，再按 R2 加速，L2 暫停，R1 前進一格。遊戲收不到這組按鍵。僅在這些實驗功能開啟時有效。"
+"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on. "
+"Square finishes the race, L1 hides the HUD."
+msgstr "不用鍵盤使用加速和暫停鍵：按住此按鈕，再按 R2 加速，L2 暫停，R1 前進一格。遊戲收不到這組按鍵。僅在這些實驗功能開啟時有效。方塊鍵結束比賽，L1 隱藏 HUD。"
 
 msgctxt "UI_MENU_FINISH_KEY"
 msgid "Finish the race key"
@@ -223,6 +224,36 @@ msgctxt "UI_MENU_HUD_KEY_DESC"
 msgid ""
 "F7 hides the HUD of the race and shows it again. On the controller, the shortcuts' button and L."
 msgstr "F7 隱藏比賽的 HUD，再按一次恢復。手把上為快捷按鍵加 L。"
+
+#. (PS5)
+msgctxt "UI_MENU_FREEZE_KEYS_DESC_PS5"
+msgid "Hold L3 and press L2 to freeze, R1 for one more frame. Needs Controller shortcuts on."
+msgstr "按住 L3，再按 L2 暫停，R1 前進一幀。需開啟手把快捷鍵。"
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_PS5"
+msgid "Finish the race shortcut"
+msgstr "結束比賽快捷鍵"
+
+#. (PS5)
+msgctxt "UI_MENU_FINISH_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press Square to end the race you are in: everyone finishes in the "
+"order they are going. (Triangle with the Nintendo button layout.) Needs Controller shortcuts on. "
+"Not in time trials or online."
+msgstr "按住 L3（按下左搖桿）再按方塊鍵，結束目前的比賽：所有人依目前名次完賽。（Nintendo 按鍵配置下為三角鍵。）需開啟手把快捷鍵。計時賽和線上時無效。"
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_PS5"
+msgid "Hide the HUD shortcut"
+msgstr "隱藏 HUD 快捷鍵"
+
+#. (PS5)
+msgctxt "UI_MENU_HUD_KEY_DESC_PS5"
+msgid ""
+"Hold L3 (left stick click) and press L1 to hide the race's HUD, and again to show it. Needs "
+"Controller shortcuts on. Not online."
+msgstr "按住 L3（按下左搖桿）再按 L1 隱藏比賽的 HUD，再按一次恢復。需開啟手把快捷鍵。線上時無效。"
 
 msgctxt "UI_MENU_GP_COURSE"
 msgid "First course of each cup"
