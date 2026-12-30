@@ -1,3 +1,27 @@
+**MKWRecompMP 2.1.11**: the PS5 version catches up with mkw-recomp 0.1.29, and the DualSense can play every sound.
+
+**PS5**
+
+- **mkw-recomp 0.1.29's changes, on the PS5.** Most of what 0.1.29 brought on PC is now in the PS5 version too:
+  - fixes;
+  - a faster texture decoder;
+  - movie playback;
+  - the free-roam minimap and credits options;
+  - Grand Prix start options;
+  - detail distance;
+  - players 2–4 keep their assist options;
+  - 20 languages in the menu.
+- **The race hacks are here too, offline**: finish the race, laps, items and hide the HUD. Hold **L3** (left stick click) with a button: Square finishes the race, L1 hides the HUD, L2 freezes, R2 is turbo. They need **Controller shortcuts** on. Online they're greyed out and do nothing, the same as on PC.
+- **All sounds on the controller speaker.** A new switch in the **DualSense 5** tab plays the music, voices and effects from the DualSense instead of the TV: in mono, without the echoes, and a little quieter so it doesn't distort. The item boxes and items switches turn on with it, and keep your own choice for when you turn it off. A few sounds the game doesn't name may stay on the TV.
+- **The first start after updating takes longer**: the game prepares its textures again once.
+- **Detail distance goes back to normal once.** The first start of this version sets it to the console's normal distance. After that, whatever you pick stays. Online it's always normal.
+
+**Updating**
+
+- **Not required.** 2.1.4 to 2.1.10 keep playing online, in the same lobbies. On Windows and Linux nothing changes in the game.
+- **PS5 players**: make the game again with the new `MKWRecompMP-PS5-Setup` from this release. Press **Skip** on the game step: your game file stays as it is.
+
+---
 **MKWRecompMP 2.1.10**: Infinity installs mkw-recomp 0.1.29.
 
 **Infinity Launcher**
