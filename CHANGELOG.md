@@ -2,6 +2,16 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.1.8 — 2026-12-30
+
+A release for the PS5. Not required: servers keep `min_mod_version = "2.1.4"`. Thanks to DrFedarov for the PS5 changes, which they tried on a base PS5 with FW 14.00 and game 1.9.0.
+
+- **PS5: the game starts on FW 14.00** (#48, first part of #47). That kernel refuses to protect reserved memory with nothing behind it (0x8002000d), so sealing the dispatch table ended the game with `FATAL: dispatch: sealing the table failed`. When the whole table is refused, each 64 KiB unit is sealed on its own and the log says how many were. Units that can't be sealed stay as they were.
+- **PS5: `ps5_texfree`, `ps5_heapfree` and the two heap censuses work on game 1.9.0** (#49). They knew only 1.8.0's addresses and did nothing there. Still off by default.
+- **PS5: `ps5/build/package-exfat.sh`** (#51) makes the package as an exFAT image, by hand after `build.sh`, for a console where ShadowMountPlus can't mount the `.ffpkg`. The installer still makes and sends the `.ffpkg` alone.
+- **PS5: `ps5/README.md` has settings for when the game runs out of memory** (#52), and what `ps5_swap` can do on a slow SSD.
+- Server: npln c1dcd3f logs what a player seated during a match finds, and how fast its first docs arrive. Logging only.
+
 ## 2.1.7 — 2026-12-30
 
 Not required: servers keep `min_mod_version = "2.1.4"`. Reviewed adversarially twice before release.

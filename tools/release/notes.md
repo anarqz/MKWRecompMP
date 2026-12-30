@@ -1,3 +1,17 @@
+**MKWRecompMP 2.1.8**: the PS5 version starts on firmware 14.00.
+
+**PS5**
+
+- **The game starts on firmware 14.00.** It closed right after the shader screen, with "sealing the table failed" in the log. Thanks to DrFedarov, who found the cause, fixed it and played with it on their own PS5.
+- **If ShadowMountPlus can't mount the game (`.ffpkg`)**, there is now a script that makes it as an exFAT image. It's a step by hand, on Linux or WSL: the installer doesn't do it yet. [How to](https://github.com/anarqz/MKWRecompMP/blob/main/ps5/README.md).
+- **If the game runs out of memory**, the same page has settings that can help. Two memory options, `ps5_texfree` and `ps5_heapfree`, now work on game 1.9.0 too. They stay off unless you turn them on.
+
+**Updating**
+
+- **Not required.** 2.1.4 to 2.1.7 keep playing online, in the same lobbies. On Windows and Linux nothing changes in the game.
+- **PS5 players**: make the game again with the new `MKWRecompMP-PS5-Setup` from this release. Press **Skip** on the game step: your game file stays as it is.
+
+---
 **MKWRecompMP 2.1.7**: error reports say more about why joining a race in progress fails.
 
 **Playing online**
