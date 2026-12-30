@@ -162,7 +162,18 @@ static void *table_alloc(uint64_t bytes) {
 }
 
 static void table_seal(void *p, uint64_t bytes) {
-    if (!plat_mem_protect((uint64_t)(uintptr_t)p, bytes, PLAT_PROT_READ)) rt_fatal("dispatch: sealing the table failed");
+    if (plat_mem_protect((uint64_t)(uintptr_t)p, bytes, PLAT_PROT_READ)) return;
+#ifdef __PROSPERO__
+    // (local fix, FW 14.00) the kernel refused the whole range, which holds units never written (reserved, not backed).
+    // The seal is only a guard against stray writes: seal each 64 KiB unit that allows it and go on.
+    uint64_t sealed = 0, units = bytes >> 16;
+    for (uint64_t u = 0; u < units; u++)
+        sealed += plat_mem_protect((uint64_t)(uintptr_t)p + (u << 16), 0x10000, PLAT_PROT_READ) != 0;
+    rt_logf("dispatch: table not sealed whole: %llu of %llu units read-only, going on\n", (unsigned long long)sealed,
+            (unsigned long long)units);
+#else
+    rt_fatal("dispatch: sealing the table failed");
+#endif
 }
 
 void rt_dispatch_init(const RtModule *mods, int count) {

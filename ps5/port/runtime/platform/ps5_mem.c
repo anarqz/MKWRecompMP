@@ -1693,7 +1693,13 @@ int plat_mem_protect(uint64_t addr, uint64_t n, int prot) {
         uint64_t b = down(c, BIG), ce = b + BIG < hi ? b + BIG : hi;
         int32_t idx = big_on > 0 ? big_find_idx(b) : -1;
         if (idx < 0) {
-            if (sceKernelMprotect((void *)(uintptr_t)c, (size_t)(ce - c), k) != 0) ok = 0;
+            int pe = sceKernelMprotect((void *)(uintptr_t)c, (size_t)(ce - c), k);
+            if (pe != 0) {
+                static int32_t said;   // (local fix) the first refusals, with the kernel's answer
+                if (__atomic_fetch_add(&said, 1, __ATOMIC_RELAXED) < 12)
+                    rt_logf("ps5: mprotect %#llx-%#llx to %d refused: %#x\n", (unsigned long long)c, (unsigned long long)ce, k, (unsigned)pe);
+                ok = 0;
+            }
         } else {
             for (uint32_t u = (uint32_t)((c - b) / UNIT); ok && b + (uint64_t)u * UNIT < ce; u++) {
                 if (big_key[idx] != b + 1) break;
