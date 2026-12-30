@@ -96,6 +96,12 @@ pub fn elo(players: &[(f64, usize)]) -> Vec<f64> {
 /// [`elo`] with each pair's result given: `score(i, j)` = 1 when i beat j, 0.5 a tie, 0 a loss (and
 /// `score(j, i) = 1 - score(i, j)`).
 pub fn elo_scores(ratings: &[f64], score: impl Fn(usize, usize) -> f64) -> Vec<f64> {
+    elo_scores_some(ratings, |i, j| Some(score(i, j)))
+}
+
+/// [`elo_scores`] where a pair may count for nothing (`None`): it adds neither a win nor an expectation, so two players
+/// nobody placed leave each other's rating alone whatever their ratings were.
+pub fn elo_scores_some(ratings: &[f64], score: impl Fn(usize, usize) -> Option<f64>) -> Vec<f64> {
     let n = ratings.len();
     if n < 2 {
         return ratings.to_vec();
@@ -105,7 +111,7 @@ pub fn elo_scores(ratings: &[f64], score: impl Fn(usize, usize) -> f64) -> Vec<f
             let r = ratings[i];
             let sum: f64 = (0..n)
                 .filter(|&j| j != i)
-                .map(|j| score(i, j) - 1.0 / (1.0 + 10f64.powf((ratings[j] - r) / SCALE)))
+                .filter_map(|j| Some(score(i, j)? - 1.0 / (1.0 + 10f64.powf((ratings[j] - r) / SCALE))))
                 .sum();
             (r + K * sum / (n - 1) as f64).clamp(MIN, MAX)
         })
