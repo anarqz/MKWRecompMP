@@ -37,6 +37,27 @@ player's PC makes it from their own copy. Never share the package you built.
 **What it puts on your PS5.** `/data/homebrew/PPSA99180.ffpkg` and the folder `/data/homebrew/PPSA99180/mkwmp/` (your game file,
 saves and settings). It deletes nothing of yours: another game file that was there is kept beside it as `.old`.
 
+## If the game runs out of memory
+
+A base PS5 (FW 14.00, game 1.9.0) kept running with these settings and `ps5_swap` (below) where it had closed before; they have
+not been tried without the swap. They lower the picture's quality. With the game closed, put them in `/data/homebrew/PPSA99180/mkwmp/mkwmp.ini`, replacing the keys that are already there:
+
+    resolution = 720
+    tex_max = 1024
+    tex_array_max = 512
+    shadow_size = 2048
+    gpu_mem_limit = 4608
+    vk_tex_pool_block_mib = 64
+    img_dedicated_kib = 65536
+    sys_free_min_mib = 1536
+    ps5_unit_top = 1
+
+- `ps5_unit_top` keeps the game's memory apart from the graphics memory, so the free memory stays in larger pieces. Tried in one
+  session of 1-player online races only.
+- `ps5_swap = 1` (with `ps5_incomp_park = 1`) moves memory the game has not used for a while to the internal SSD. **It can freeze
+  the game:** when the SSD was slow, saves of 60 MB went from under 1 second to 50, the game waited behind them for up to 7.7
+  seconds, and an online session ended. Use it only when the game closes without it.
+
 ## What is here
 
 | | |
