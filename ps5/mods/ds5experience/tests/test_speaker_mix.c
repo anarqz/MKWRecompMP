@@ -60,6 +60,11 @@ int main(void) {
     CHECK(s[0] == 16383 && s[1] == 32767 && s[2] == -32768 && s[3] == 0 && s[4] == -32767);
     spk_to_s16(x, s, 1, 0.5f);
     CHECK(s[0] == 8191);
+
+    // routes: a route's own row, or "all sounds"; the route of every other sound only with "all"; nothing when off
+    CHECK(spk_route_on(1, 0, 1) && !spk_route_on(1, 0, 0));
+    CHECK(spk_route_on(1, 1, 0) && spk_route_on(1, 1, 1));
+    CHECK(!spk_route_on(0, 1, 1) && !spk_route_on(0, 0, 1));
     printf("speaker_mix: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

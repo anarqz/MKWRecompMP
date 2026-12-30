@@ -5,13 +5,14 @@
 
 #include "mkw_ui.h"
 
-enum {   // the settings, in the order of the page's rows
+enum {   // the settings (the page's rows are ui.c's kRows, in their own order; a new one goes last here)
     DS5_SET_ENABLED,           // "enabled": the mod's main switch, DualSense Experience
     DS5_SET_TRIGGERS,          // "triggers": (a) the adaptive triggers
     DS5_SET_R2_ACCEL,          // "r2_accel": R2 accelerates and L2 brakes (the triggers are felt as you accelerate)
     DS5_SET_RUMBLE,            // "rumble": (b) the controller shakes harder on a hit or off the road
     DS5_SET_SPEAKER_ITEMBOX,   // "speaker_itembox": (c) the item boxes' sound from the controller's speaker
     DS5_SET_SPEAKER_ITEMS,     // "speaker_items": (d) the items' sounds from the controller's speaker
+    DS5_SET_SPEAKER_ALL,       // "speaker_all": every sound of the game from the controller's speaker, (c) and (d) too
     DS5_SET_COUNT,
 };
 

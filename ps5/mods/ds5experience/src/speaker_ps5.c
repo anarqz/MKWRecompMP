@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The item boxes' and the items' sounds on player 1's DualSense speaker.
+// The item boxes' and the items' sounds on player 1's DualSense speaker, or every sound of the game ("all sounds").
 //
-// The game's sounds: two "audio" routes of the runtime (port/runtime/plugin/mkw_audio.h), each a list of the sounds'
+// The game's sounds: three "audio" routes of the runtime (port/runtime/plugin/mkw_audio.h), each a list of the sounds'
 // names as the game's files spell them. While the player has a route's row on and holds a DualSense, the route is
 // MOVEd: the runtime's mixer leaves its voices out of the TV's sound and hands them to this thread, mono at 48 kHz,
 // already at the game's level for that sound (its distance, the effects and master volumes). Off, the route goes back
@@ -33,7 +33,7 @@ int sceAudioOutClose(int32_t port);
 int sceAudioOutSetMixLevelPadSpk(int32_t port, int32_t level);
 
 enum { PORT_PADSPK = 4, FORMAT_S16_MONO = 0, FORMAT_S16_STEREO = 1, MIX_LEVEL_0DB = 32768, RATE = 48000 };
-enum { ROUTE_ITEMBOX, ROUTE_ITEMS, ROUTE_COUNT };
+enum { ROUTE_ITEMBOX, ROUTE_ITEMS, ROUTE_ALL, ROUTE_COUNT };
 
 // (c) picking up an item box, anyone's: the box breaking (yours "Human", another racer's "Other"), the food boxes, the
 // item panels and the item car's drop, and your item roulette spinning and stopping. Not the vote roulette of the
@@ -48,11 +48,15 @@ static const char *const kItems[] = {
     "SE_Item_*",       "SE_ItemFeather_*", "SE_Hit_Item_*",   "SE_Driver_ItemThrow*",
     "SE_Collide_Item_*", "Ap_Land_Item_*", "SE_UI_ItemAlarm*", "!SE_Item_Star_BGM_*",
 };
+// "All sounds": every other named sound, music and voices too. A voice belongs to the first route whose patterns take
+// it (audio_route.c), so this one is added last: the item boxes and the items stay on their own routes, and "all"
+// moves the three together.
+static const char *const kAll[] = {"*"};
 
 static const MkwPluginApi *g_api;
 static const MkwAudioApi *g_audio;
 static int g_route[ROUTE_COUNT];
-static const int kSetting[ROUTE_COUNT] = {DS5_SET_SPEAKER_ITEMBOX, DS5_SET_SPEAKER_ITEMS};
+static const int kSetting[ROUTE_COUNT] = {DS5_SET_SPEAKER_ITEMBOX, DS5_SET_SPEAKER_ITEMS, -1};   // -1: only "all"
 static atomic_int g_stop;
 static pthread_t g_thread;
 static int g_started;
@@ -106,7 +110,7 @@ static void *speaker_thread(void *arg) {
     static float in[1024], mix[SPK_GRAIN];
     static int16_t out[SPK_GRAIN * 2];
     Speaker spk = {-1, 0};
-    int mode[ROUTE_COUNT] = {MKW_AUDIO_ROUTE_OFF, MKW_AUDIO_ROUTE_OFF};
+    int mode[ROUTE_COUNT] = {MKW_AUDIO_ROUTE_OFF, MKW_AUDIO_ROUTE_OFF, MKW_AUDIO_ROUTE_OFF};
     uint64_t retry_at = 0;
     int rate_logged = 0, fail_logged = 0;
     while (!atomic_load(&g_stop)) {
@@ -116,7 +120,9 @@ static void *speaker_thread(void *arg) {
             if (!rate_logged) rate_logged = 1, g_api->log("ds5: the game's sound runs at %d Hz, not 48000: no speaker", rate);
             on = 0;
         }
-        for (int r = 0; r < ROUTE_COUNT; r++) any |= want[r] = on && g_route[r] && ds5_setting(kSetting[r]);
+        const int all = ds5_setting(DS5_SET_SPEAKER_ALL);
+        for (int r = 0; r < ROUTE_COUNT; r++)
+            any |= want[r] = g_route[r] && spk_route_on(on, all, kSetting[r] >= 0 && ds5_setting(kSetting[r]));
         if (!ds5 && spk.port >= 0) speaker_close(&spk);   // the controller went: the next one may be another user's
         if (any && spk.port < 0 && now_ms() >= retry_at && speaker_open(&spk) < 0) retry_at = now_ms() + 5000;
         int active = 0;
@@ -168,10 +174,11 @@ int ds5_speaker_start(const MkwPluginApi *api) {
     }
     g_route[ROUTE_ITEMBOX] = g_audio->route_add(kItemBox, (int)(sizeof kItemBox / sizeof *kItemBox));
     g_route[ROUTE_ITEMS] = g_audio->route_add(kItems, (int)(sizeof kItems / sizeof *kItems));
-    if (!g_route[ROUTE_ITEMBOX] && !g_route[ROUTE_ITEMS]) return 0;
+    g_route[ROUTE_ALL] = g_audio->route_add(kAll, (int)(sizeof kAll / sizeof *kAll));   // last: see kAll
+    if (!g_route[ROUTE_ITEMBOX] && !g_route[ROUTE_ITEMS] && !g_route[ROUTE_ALL]) return 0;
     g_started = pthread_create(&g_thread, NULL, speaker_thread, NULL) == 0;
-    api->log("ds5: speaker routes %d (item boxes) and %d (items); thread %s", g_route[ROUTE_ITEMBOX],
-             g_route[ROUTE_ITEMS], g_started ? "running" : "NOT started");
+    api->log("ds5: speaker routes %d (item boxes), %d (items) and %d (all sounds); thread %s", g_route[ROUTE_ITEMBOX],
+             g_route[ROUTE_ITEMS], g_route[ROUTE_ALL], g_started ? "running" : "NOT started");
     return g_started;
 }
 

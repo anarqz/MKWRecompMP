@@ -25,14 +25,15 @@
 #include "triggers.h"
 
 static const MkwPluginApi *g_api;
-// the defaults, on a DualSense: everything on but r2_accel, which changes the game's own buttons: the player turns it on
-static volatile int g_set[DS5_SET_COUNT] = {1, 1, 0, 1, 1, 1};
+// the defaults, on a DualSense: everything on but r2_accel, which changes the game's own buttons, and speaker_all, which
+// takes the whole sound off the TV: the player turns those on
+static volatile int g_set[DS5_SET_COUNT] = {1, 1, 0, 1, 1, 1, 0};
 static volatile int g_detected, g_accel, g_stop;
 static pthread_t g_worker;
 static int g_worker_started;
 
 const char *const ds5_setting_key[DS5_SET_COUNT] = {"enabled", "triggers", "r2_accel", "rumble", "speaker_itembox",
-                                                    "speaker_items"};
+                                                    "speaker_items", "speaker_all"};
 
 int ds5_setting(int which) {
     return which >= 0 && which < DS5_SET_COUNT ? __atomic_load_n(&g_set[which], __ATOMIC_RELAXED) : 0;

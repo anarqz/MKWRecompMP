@@ -24,6 +24,9 @@ static const Row kRows[] = {
      "Puts the accelerator on the trigger so you can feel it. L1 still uses items and R1 still hops and drifts.", 1},
     {DS5_SET_RUMBLE, "row.rumble", "Rumble on hits and off the track", "row.rumble.desc",
      "The controller shakes harder when you are hit or drive off the track.", 0},
+    {DS5_SET_SPEAKER_ALL, "row.speaker_all", "All sounds on the controller speaker", "row.speaker_all.desc",
+     "Plays the whole game from the controller instead of the TV: music, voices and effects. Item boxes and items are "
+     "included.", 1},
     {DS5_SET_SPEAKER_ITEMBOX, "row.speaker_itembox", "Item boxes on the controller speaker", "row.speaker_itembox.desc",
      "Hear every item box being picked up, yours or any racer's, from the controller.", 1},
     {DS5_SET_SPEAKER_ITEMS, "row.speaker_items", "Items on the controller speaker", "row.speaker_items.desc",
@@ -50,17 +53,23 @@ static void build(const MkwUiBuilder *b, void *user) {
         ds5_setting_store(DS5_SET_ENABLED, on);
     b->section(b, b->tr(b, "section.effects", "Effects"));
     const char *soon = b->tr(b, "soon", "Coming soon.");
+    const char *included = b->tr(b, "included", "Included in all sounds.");
     for (unsigned i = 0; i < sizeof kRows / sizeof *kRows; i++) {
         const Row *r = &kRows[i];
-        int greyed = !on || !r->ready;
+        // with "all sounds" on, the item boxes' and the items' rows are part of it: shown on and greyed out, their own
+        // values kept for when "all sounds" goes off again (speaker_ps5.c plays them whatever those values say). Read
+        // at each row: "all sounds" comes before them in kRows, so a change shows in the same build.
+        const int in_all = ds5_setting(DS5_SET_SPEAKER_ALL) &&
+                           (r->which == DS5_SET_SPEAKER_ITEMBOX || r->which == DS5_SET_SPEAKER_ITEMS);
+        int greyed = !on || !r->ready || in_all;
         if (greyed) b->disabled(b, 1);
-        int v = ds5_setting(r->which);
+        int v = in_all ? 1 : ds5_setting(r->which);
         const char *desc = b->tr(b, r->desc_key, r->desc);
-        if (!r->ready) {
-            const char *names[] = {"text", "soon"}, *values[] = {desc, soon};
+        if (!r->ready || in_all) {
+            const char *names[] = {"text", "soon"}, *values[] = {desc, !r->ready ? soon : included};
             desc = b->trf(b, "row.soon_desc", "{text} {soon}", names, values, 2);
         }
-        if (b->row_toggle(b, ds5_setting_key[r->which], b->tr(b, r->key, r->label), desc, &v))
+        if (b->row_toggle(b, ds5_setting_key[r->which], b->tr(b, r->key, r->label), desc, &v) && !in_all)
             ds5_setting_store(r->which, v);
         if (greyed) b->disabled(b, 0);
     }

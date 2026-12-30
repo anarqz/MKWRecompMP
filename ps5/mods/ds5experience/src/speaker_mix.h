@@ -45,6 +45,11 @@ static inline int spk_fifo_take(SpkFifo *f, float *out, int n) {
 
 static inline void spk_fifo_clear(SpkFifo *f) { f->n = 0, f->primed = 0; }
 
+// Whether a route plays on the speaker: on is the mod and the speaker allowed (a DualSense, the main switch, 48 kHz),
+// all the "every sound" row, own the route's own row (0 for the route of every other sound, which only "all" turns
+// on). With "all" on, the item boxes' and the items' routes play whatever their rows say, so every sound is moved.
+static inline int spk_route_on(int on, int all, int own) { return on && (all || own); }
+
 // gain * x as the port's 16-bit samples, clipped at full scale.
 static inline void spk_to_s16(const float *x, int16_t *out, int n, float gain) {
     for (int i = 0; i < n; i++) {
