@@ -12,10 +12,10 @@ license = "AGPL-3.0-or-later"
 [workspace.dependencies]
 # The protocol. The same `rev` as in ../npln/rust/Cargo.toml, all 40 characters, or there are two of each, which don't
 # fit together.
-product = { git = "https://github.com/anarqz/npln-protocol", rev = "4ddcd4708684c2adbc025d0c86a56a2da408cc1b" }
-lobby = { git = "https://github.com/anarqz/npln-protocol", rev = "4ddcd4708684c2adbc025d0c86a56a2da408cc1b" }
-ticket = { git = "https://github.com/anarqz/npln-protocol", rev = "4ddcd4708684c2adbc025d0c86a56a2da408cc1b" }
-gateway = { git = "https://github.com/anarqz/npln-protocol", rev = "4ddcd4708684c2adbc025d0c86a56a2da408cc1b" }
+product = { git = "https://github.com/anarqz/npln-protocol", rev = "d5277d014e06a661375c0e40e55085460a9e14e4" }
+lobby = { git = "https://github.com/anarqz/npln-protocol", rev = "d5277d014e06a661375c0e40e55085460a9e14e4" }
+ticket = { git = "https://github.com/anarqz/npln-protocol", rev = "d5277d014e06a661375c0e40e55085460a9e14e4" }
+gateway = { git = "https://github.com/anarqz/npln-protocol", rev = "d5277d014e06a661375c0e40e55085460a9e14e4" }
 # The seats and the server program.
 npln-server = { path = "../npln/rust/server" }
 seat = { path = "../npln/rust/seat" }

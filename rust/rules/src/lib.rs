@@ -197,6 +197,13 @@ impl GameRules for WorldRules {
         }
     }
 
+    /// A Knockout Tour takes nobody once its rally started: the host fixes JoinPlayers at the rally's start and never
+    /// marks a newcomer as a spectator, so one seated mid-rally fails `0x2ea46303` and half-closes (215 of 224 such joins,
+    /// 2026-12-23 to 12-30). Races, battles and rooms take newcomers during a match as before.
+    fn joins_in_match(&self, mode: &str) -> bool {
+        mode != "Survival24"
+    }
+
     /// Every mode of the game holds 24.
     fn capacity(&self, _mode: &str) -> Option<usize> {
         Some(PLAYERS)
@@ -425,6 +432,13 @@ mod tests {
         assert_eq!(lobby::users::ticket_user_id("Alex"), want);
         assert_eq!(WorldRules::default().user_id(TENANT, &want), want, "whole, as always");
         assert_eq!(lobby::users::second_local_token(), "eyJhbGciOiJub25lIn0.eyJzdWIiOiJta3dtcC1sb2NhbC0yIiwiaXNzIjoibWt3bXAifQ.");
+    }
+
+    #[test]
+    fn a_running_knockout_tour_takes_nobody() {
+        let r = WorldRules::default();
+        assert!(!r.joins_in_match("Survival24"));
+        assert!(["Normal24", "Battle24", "Private24"].iter().all(|m| r.joins_in_match(m)));
     }
 
     #[test]
