@@ -322,13 +322,13 @@ int main(void) {
     hacks_describe(HACK_FREE_FPS, 1, out, sizeof out);
     CHECK(!strcmp(out, "MKW_FPS"));
     hacks_refusal_text(HACK_FREE_FPS, 1, text, sizeof text);
-    CHECK(!strcmp(text, "A frame rate above 60 is on: online play does not allow it yet. Set the frame rate to 60 in Settings > Graphics, then start the game again."));
+    CHECK(!strcmp(text, "The game started at a frame rate above 60 (or with a logic-rate setting): online play does not allow it yet. Set the frame rate to 60 in Settings > Graphics, then start the game again."));
     hacks_refusal_text(HACK_FREE_FPS, 0, text, sizeof text);
-    CHECK(!strcmp(text, "A frame rate above 60 is on: online play does not allow it yet. Set the game's frame rate to 60, then start the game again."));
+    CHECK(!strcmp(text, "The game started at a frame rate above 60 (or with a logic-rate setting): online play does not allow it yet. Set the game's frame rate to 60, then start the game again."));
     hacks_refusal_text(HACK_SEED | HACK_FREE_FPS, 1, text, sizeof text);
-    CHECK(!strcmp(text, "Same randomness every time is on: online play is off while mkw-recomp's hacks are on. Turn it off in Settings > Hacks and set the frame rate to 60 in Settings > Graphics (above 60 is not allowed online yet), then start the game again."));
+    CHECK(!strcmp(text, "Same randomness every time is on: online play is off while mkw-recomp's hacks are on. Turn it off in Settings > Hacks and set the frame rate to 60 in Settings > Graphics (the game started above 60, which online play does not allow yet), then start the game again."));
     hacks_refusal_text(HACK_TURBO | HACK_FREE_FPS, 0, text, sizeof text);
-    CHECK(!strcmp(text, "Turbo is on: online play is off while mkw-recomp's hacks are on. Close the game and press PLAY in MKWRecompMP: it turns it off. Set the game's frame rate to 60 too: above 60 is not allowed online yet."));
+    CHECK(!strcmp(text, "Turbo is on: online play is off while mkw-recomp's hacks are on. Close the game and press PLAY in MKWRecompMP: it turns it off. Set the game's frame rate to 60 too: the game started above 60, which online play does not allow yet."));
     CHECK(hacks_refusal_text(HACK_FREE_FPS, 1, text, 8) == 7 && strlen(text) == 7);
     // going online on 0.1.29 at 144 fps: refused, the toast and the Online tab's card name the frame rate, the lock released
     set("MKW_LOGIC_HZ", "");
@@ -337,10 +337,11 @@ int main(void) {
     g_lock_mask = HACK_LOGIC_HZ;
     int toasts = g_toasts, reports = g_reports;
     CHECK(hacks_going_online() == HACK_FREE_FPS && g_locked == 0 && strstr(g_line, "hacks: MKW_FPS on: online refused") == g_line);
-    CHECK(g_toasts == toasts + 1 && strstr(g_toast, "Online play is off | A frame rate above 60 is on") && strstr(g_toast, "in Settings > Graphics, then start the game again.") &&
-          !strstr(g_toast, "Hacks") && !strstr(g_toast, "logic rate"));
+    CHECK(g_toasts == toasts + 1 && strstr(g_toast, "Online play is off | The game started at a frame rate above 60") && strstr(g_toast, "in Settings > Graphics, then start the game again.") &&
+          !strstr(g_toast, "Hacks"));
     CHECK(g_reports == reports + 1 && g_reported == HACK_FREE_FPS);
-    // MKW_LOGIC_HZ=120 asked for: the logic rate's words as before
+    // MKW_LOGIC_HZ=120 asked for where no frame rate above 60 is run (hacks_set_free_fps not said: game 1.8.0, an older
+    // runtime): the logic rate's words as before
     set("MKW_LOGIC_HZ", "120");
     CHECK(hacks_going_online() == HACK_LOGIC_HZ && g_locked == 0 && g_reported == HACK_LOGIC_HZ);
     CHECK(g_toasts == toasts + 2 && strstr(g_toast, "A logic rate other than 60 is on") && strstr(g_toast, "Turn it off in Settings > Hacks, then start the game again."));
@@ -351,13 +352,37 @@ int main(void) {
     hacks_set_free_fps(1);
     CHECK(hacks_preview() == HACK_FREE_FPS && g_lock_calls == locks2);
     hacks_refusal_text(hacks_preview(), 1, text, sizeof text);
-    CHECK(strstr(text, "A frame rate above 60 is on") == text);
+    CHECK(strstr(text, "The game started at a frame rate above 60") == text);
     set("MKW_SEED", "7");
     CHECK(hacks_preview() == (HACK_SEED | HACK_FREE_FPS));
     set("MKW_SEED", ""), set("MKW_LOGIC_HZ", "120");
-    CHECK(hacks_preview() == HACK_LOGIC_HZ);
+    CHECK(hacks_preview() == HACK_FREE_FPS);   // 0.1.29: a logic rate is named with the frame rate (hacks.c fps_named)
     set("MKW_LOGIC_HZ", ""), set("MKW_FPS", "60");
     CHECK(hacks_preview() == 0);
+    // refused at 144, then Frame rate set to 60 without a restart: the game still runs the rate it started with, which
+    // the lock reports and the settings do not show; the words stay the frame rate's, with the restart
+    g_lock_mask = HACK_LOGIC_HZ;
+    hacks_set_native(1, fake_report);
+    int toasts2 = g_toasts;   // the last refusal was the logic rate's (above): this one is shown
+    g_toast[0] = 0;
+    CHECK(hacks_scan(get) == 0);
+    CHECK(hacks_going_online() == HACK_FREE_FPS && g_locked == 0 && g_reported == HACK_FREE_FPS && g_toasts == toasts2 + 1);
+    CHECK(strstr(g_toast, "The game started at a frame rate above 60") && strstr(g_toast, "then start the game again.") && !strstr(g_toast, "Settings > Hacks"));
+    // a stale logic_hz = 120 in mkw.ini (0.1.29 ignores it) with a frame rate of 144: the frame rate's words too
+    set("MKW_LOGIC_HZ", "120"), set("MKW_FPS", "144");
+    CHECK(hacks_scan(get) == HACK_LOGIC_HZ);
+    g_lock_mask = 0;   // allowed once in between, so the same refusal is shown again
+    CHECK(hacks_going_online() == 0);
+    hacks_offline();
+    g_lock_mask = HACK_LOGIC_HZ;
+    int toasts3 = g_toasts;
+    g_toast[0] = 0;
+    CHECK(hacks_going_online() == HACK_FREE_FPS && g_locked == 0 && g_toasts == toasts3 + 1);
+    CHECK(strstr(g_toast, "The game started at a frame rate above 60 (or with a logic-rate setting)") && !strstr(g_toast, "Settings > Hacks"));
+    hacks_refusal_text(HACK_SEED | HACK_FREE_FPS, 0, text, sizeof text);   // launcher mode, with the seed
+    CHECK(strstr(text, "PLAY in MKWRecompMP") && strstr(text, "the game started above 60"));
+    set("MKW_LOGIC_HZ", "");
+    g_lock_mask = 0;
     hacks_set_runtime(NULL, fake_toast);   // no lock: a runtime before 0.1.29, the setting refuses nothing
     set("MKW_FPS", "144");
     CHECK(hacks_preview() == 0 && hacks_going_online() == 0);

@@ -148,8 +148,9 @@ size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap) {
     int w;
     if (!hacks_describe(mask & ~(unsigned)HACK_FREE_FPS, 0, words, sizeof words)) {
         if (!fps) return 0;
-        // it applies when the game starts (core/boot/game.c frame_logic_hz): the game started again
-        w = snprintf(out, cap, "A frame rate above 60 is on: online play does not allow it yet. Set %s, then start the game again.",
+        // the rate the game started at counts (core/boot/game.c frame_logic_hz caches it), whatever the setting says now,
+        // and an MKW_LOGIC_HZ of the environment sets it too (cfg_get cannot tell it from mkw.ini's): the game started again
+        w = snprintf(out, cap, "The game started at a frame rate above 60 (or with a logic-rate setting): online play does not allow it yet. Set %s, then start the game again.",
                      native ? FPS_WAY_NATIVE : FPS_WAY_LAUNCHER);
         return w < 0 ? 0 : (size_t)w < cap ? (size_t)w : cap - 1;
     }
@@ -157,22 +158,30 @@ size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap) {
     if (!native)   // the runtime's menu is closed to players (menu_redirect): the launcher takes them out at its next online start
         w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Close the game and press PLAY in MKWRecompMP: it turns %s off.%s",
                      words, many ? "are" : "is", many ? "them" : "it",
-                     fps ? " Set " FPS_WAY_LAUNCHER " too: above 60 is not allowed online yet." : "");
+                     fps ? " Set " FPS_WAY_LAUNCHER " too: the game started above 60, which online play does not allow yet." : "");
     else   // what only applies when the game starts needs the game started again
         w = snprintf(out, cap, "%s %s on: online play is off while " MKWMP_RUNTIME_NAME "'s hacks are on. Turn %s off in Settings > Hacks%s%s.", words,
                      many ? "are" : "is", many ? "them" : "it",
-                     fps ? " and set " FPS_WAY_NATIVE " (above 60 is not allowed online yet)" : "",
+                     fps ? " and set " FPS_WAY_NATIVE " (the game started above 60, which online play does not allow yet)" : "",
                      mask & (HACK_SEED | HACK_LOGIC_HZ | HACK_FREE_FPS) ? ", then start the game again" : ", then choose Online Play again");
     return w < 0 ? 0 : (size_t)w < cap ? (size_t)w : cap - 1;
 }
 
 void hacks_set_free_fps(int possible) { g_free_fps = possible != 0; }
 
+// Where the runtime and the game run a frame rate above 60 (hacks_set_free_fps), the logic rate is named with it in
+// every case: the settings read now cannot say what the game started with (a rate changed since without a restart, a
+// stale MKW_LOGIC_HZ in mkw.ini that 0.1.29 ignores, one of the environment that it does not)
+static unsigned fps_named(unsigned mask) {
+    if (g_free_fps && (mask & HACK_LOGIC_HZ)) mask = (mask & ~(unsigned)HACK_LOGIC_HZ) | HACK_FREE_FPS;
+    return mask;
+}
+
 unsigned hacks_preview(void) {
     const unsigned scanned = hacks_scan(g_rt.cfg_get);
     // with hacks_lock the runtime makes the live ones inert while online: only what applies at the game's start is
     // sure to refuse, a frame rate above 60 among them where the runtime and the game run one (it sets the logic rate)
-    return g_lock ? scanned & (HACK_SEED | HACK_LOGIC_HZ | (g_free_fps ? HACK_FREE_FPS : 0u)) : scanned & HACKS_BLOCKING;
+    return g_lock ? fps_named(scanned & (HACK_SEED | HACK_LOGIC_HZ | (g_free_fps ? HACK_FREE_FPS : 0u))) : scanned & HACKS_BLOCKING;
 }
 
 // The decision, with the lock taken where the runtime has one. watching (hacks_watch): only while a session allowed
@@ -196,7 +205,7 @@ static unsigned decide_now(int watching, int *live) {
             code_said = 1;
             mkwmp_log("hacks: the game runs with a mod's exefs code built in (allowed online; it may change the game's pacing)");
         }
-        decided = hacks_decide(scanned, 1, mask);
+        decided = fps_named(hacks_decide(scanned, 1, mask));
     } else {
         decided = hacks_decide(scanned, 0, 0);
     }

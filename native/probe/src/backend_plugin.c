@@ -440,8 +440,8 @@ static void use_camera(const MkwPluginApi *api, uint32_t api_version) {
 // ---- entry
 // hacks.h hacks_set_free_fps: a frame rate above 60 is mkw-recomp 0.1.29's (core/boot/game.c frame_fps_free_here: game
 // 1.9.0 alone); older releases have none (MKW_FPS auto, game, 60, 30, 20, 15), nor a host that builds the mod in (the
-// PS5 port's lock never reports a logic rate). Only the Online tab's card before the first try reads it: the refusal
-// itself is the lock's (hacks_decide). A version that does not parse (a source build) may have it.
+// PS5 port's lock never reports a logic rate). The Online tab's card warns before the first try, and the lock's logic
+// rate is named as the frame rate (hacks.c fps_named). A version that does not parse (a source build) may have it.
 static int free_fps_possible(const MkwPluginApi *api) {
 #ifdef MKWMP_BUILTIN
     (void)api;

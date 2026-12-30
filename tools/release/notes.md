@@ -6,7 +6,7 @@
 
 **Playing online**
 
-- **A frame rate above 60 isn't allowed online yet.** mkw-recomp 0.1.29 lets you pick more than 60 in **Graphics › Frame rate**. Online play stays off with it until we've tested it between two PCs. To play online, set **Graphics › Frame rate** to 60, then start the game again. The Online tab tells you before you try, and the message now says this instead of pointing at a hack that isn't there.
+- **A frame rate above 60 isn't allowed online yet.** With game version 1.9.0, mkw-recomp 0.1.29 lets you pick more than 60 in **Graphics › Frame rate**. Online play stays off with it until we've tested it between two PCs. To play online, set **Graphics › Frame rate** to 60, then start the game again: the new rate only counts after a restart. The message now says this instead of pointing at a hack that isn't there, and the Online tab of the mod's in-game pages shows it before you try.
 - **The new hacks of 0.1.29 are off online.** Items, Laps, the finish key (F6) and the Hide HUD key (F7) do nothing while you're online: mkw-recomp greys them out in **Settings › Hacks** until you leave. If a hack ends your online session, they stay off until you're back offline.
 
 **Updating**

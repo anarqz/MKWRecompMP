@@ -22,7 +22,11 @@
 // A frame rate above 60 (0.1.29's Graphics > Frame rate over 60, "monitor" or "unlimited", game 1.9.0 alone) runs the
 // game's logic at 120 Hz (core/boot/game.c frame_logic_hz: MKW_LOGIC_HZ unset, MKW_LAN off), so hacks_lock reports
 // MKW_HACK_LOGIC_HZ. It is refused as the logic rate is (not proven fair between two PCs yet), named as the frame rate
-// it is: HACK_FREE_FPS below. 0.1.26 and older offer no such rate (MKW_FPS auto, game, 60, 30, 20 or 15).
+// it is: HACK_FREE_FPS below. The rate the game started with counts, which the settings read now cannot always tell (a
+// frame rate changed since without a restart, a stale MKW_LOGIC_HZ in mkw.ini that 0.1.29 ignores, one of the
+// environment that it does not: cfg_get cannot tell those apart): where hacks_set_free_fps said the runtime and game
+// have such rates, every logic rate the lock reports is HACK_FREE_FPS, whose words name both causes and the restart.
+// 0.1.26 and older offer no such rate (MKW_FPS auto, game, 60, 30, 20 or 15).
 //
 // Every runtime: the settings are read with the runtime's cfg_get (g_rt) when the player goes online, then about once a
 // second while online. Plugin API 6 also has hacks_lock: locked while online, the runtime neutralises the live hacks
@@ -81,15 +85,16 @@ void hacks_set_runtime(int (*lock)(int locked), void (*toast)(const char *title,
 void hacks_set_native(int native, void (*report)(unsigned mask));
 // The refusal's words for a mask, as the toast says them ("Turbo is on: online play is off while..."): the launcher's
 // way out, or with native the runtime's Settings > Hacks (and a new start of the game for the seed and the logic
-// rate, which only apply then). HACK_FREE_FPS is named as the frame rate, with the frame rate at 60 (Settings > Graphics
-// with native) and a new start of the game (the rate is fixed at start) as the way out. The length written; 0 for no mask. Pure.
+// rate, which only apply then). HACK_FREE_FPS says the game started at a frame rate above 60 (or with a logic-rate
+// setting), with the frame rate at 60 (Settings > Graphics with native) and a new start of the game (the rate is fixed
+// at start) as the way out. The length written; 0 for no mask. Pure.
 size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap);
 // What would refuse going online now, read from the settings without locking anything: every cheating hack that is
 // on; with hacks_lock only the ones the runtime cannot make inert while the game runs (the seed, the logic rate, and a
 // frame rate above 60 where hacks_set_free_fps said the runtime and game have one).
 unsigned hacks_preview(void);
-// Whether this runtime and game can run a frame rate above 60 (mkw-recomp 0.1.29 or later with game 1.9.0): only
-// hacks_preview reads it, as the lock's mask decides the refusal itself. Off by default.
+// Whether this runtime and game can run a frame rate above 60 (mkw-recomp 0.1.29 or later with game 1.9.0): the
+// preview warns for one, and the lock's logic rate (decided or previewed) is named as HACK_FREE_FPS. Off by default.
 void hacks_set_free_fps(int possible);
 
 // The player goes online: locks the runtime's hacks (API 6), then decides. 0: go online; else the blocking mask (the
