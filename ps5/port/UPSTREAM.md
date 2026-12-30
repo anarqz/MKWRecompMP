@@ -10,7 +10,7 @@ is best effort: its addresses come along when upstream gives them, and only 1.9.
 ## 0.1.28 → 0.1.29
 
 Every one of the range's 101 commits (`v0.1.28..v0.1.29`, the merge a7dc0715 included) is triaged below; the round is
-in progress, batch by batch, and the Status column says where each taken commit stands. Taken work that needs code from
+in progress, batch by batch (batches 1, 2 and 3a done; 3b, 4 and 5 to do), and the Status column says where each taken commit stands. Taken work that needs code from
 before 0.1.28 brings it along, marked "backfill" in its batch: 14fe63bb, ab16be09 and 10cb8b17 (ancestors of v0.1.28)
 in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f and 0609eaba for batch 3b.
 
@@ -57,7 +57,7 @@ in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f and 0
 | 319fc225 | fix(tools): a run's unit has its own name, wt.py finds the main checkout, q.py takes a bare offset | Left out: Upstream's run, image and replay tools | - |
 | 2629652d | feat(tools): screens.sh takes a stretch of menus in pictures, from one screen on | Left out: Upstream's run, image and replay tools | - |
 | fc0256e4 | feat(tools): pgo.py train does the whole training cycle of a game version | Later: Trained profile (PGO): LLVM 22 profiles against clang 18; needs a console measurement | not this round |
-| 1d7743ad | feat(hacks): a Grand Prix cup can start at the race you choose, the last one alone too (MKW_GP_RACE) | Taken | to do, batch 3a |
+| 1d7743ad | feat(hacks): a Grand Prix cup can start at the race you choose, the last one alone too (MKW_GP_RACE) | Taken | done, batch 3a |
 | 74279e71 | perf(prepare): on Windows too, the game code is compiled with the trained profile (#1293) | Later: Trained profile (PGO): LLVM 22 profiles against clang 18; needs a console measurement | not this round |
 | 4cf5847d | feat(tools): a run says which screen it is for and ends when it cannot get there (MKW_GOAL) | Left out: Upstream's run, image and replay tools | - |
 | 9abf9323 | feat(input): a press script's hold can end at a phase ("until <node>") | Taken | done, batch 1 (77e00225) |
@@ -65,9 +65,9 @@ in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f and 0
 | 31189077 | feat(diag): a test run ends by naming the hooks the game never called | Taken | done, batch 1 (77e00225) |
 | 81643e53 | fix(tools): whether a run is needed is asked of the sources of its binary, not of this checkout's | Left out: Upstream's run, image and replay tools | - |
 | 060c0c67 | perf(vk): a texture whose pages were written and whose own bytes were not is not uploaded again (#1429) | Taken | to do, batch 5 |
-| 52d6e80d | fix(movies): the end credits' music no longer stops and starts below 60 fps (#1178) | Taken | to do, batch 3a |
-| 0b5ee7e1 | feat(hacks): the end credits after any cup, and the course each cup starts on chosen in the menu | Taken | to do, batch 3a |
-| 20eca344 | fix(hacks): the first course of each cup is chosen by its name on the start screen too | Taken | to do, batch 3a |
+| 52d6e80d | fix(movies): the end credits' music no longer stops and starts below 60 fps (#1178) | Taken | done, batch 3a |
+| 0b5ee7e1 | feat(hacks): the end credits after any cup, and the course each cup starts on chosen in the menu | Taken | done, batch 3a |
+| 20eca344 | fix(hacks): the first course of each cup is chosen by its name on the start screen too | Taken | done, batch 3a |
 | 08f01788 | fix(tests): a C++ cut without the STL takes the C headers, or it fails on Windows | Left out: Windows test fix | - |
 | 1fa6b017 | docs(logic-hz): read batch e3 | Left out: logic-hz reading notes | - |
 | e51b0c90 | feat(hacks): finish the race, hide the HUD, the laps and the items of a race | Taken | to do, batch 3b |
@@ -106,7 +106,7 @@ in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f and 0
 | 127833d9 | fix(aspect): the world map's icons keep their place with the HUD at the screen edges (#1093) (#1459) | Left out: Wider than 16:9 and the screen-edge HUD: the PS5 is 16:9 | - |
 | ceecea4f | fix(aspect): the Knockout Tour's rally select fills a picture wider than 16:9 (#1093) (#1460) | Left out: Wider than 16:9 and the screen-edge HUD: the PS5 is 16:9 | - |
 | c0fdb727 | fix(diag): priv_log writes the memory census without trace = perf (#1425, #1066) | Left out: The PC's player log | - |
-| 7db312b3 | feat(graphics): a dynamic detail distance, by kind (1.8.0, 1.9.0) (#1454) | Taken | to do, batch 3a |
+| 7db312b3 | feat(graphics): a dynamic detail distance, by kind (1.8.0, 1.9.0) (#1454) | Taken | done, batch 3a |
 | 7205e9b6 | fix(aspect): a split screen's countdown and FINISH are in the middle of each player's view (#1093) (#1461) | Left out: Wider than 16:9 and the screen-edge HUD: the PS5 is 16:9 | - |
 | 74caedf3 | feat(boot): 120 in the Frame rate setting, a free frame rate in races with game time from the clock (1.9.0) (#1456) | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
 | 973823a9 | fix(timing): what #1433 to #1453 left open in the counters of 1.9.0 (#1457) | Later: Free frame rate above 60 on 1.9.0 (logichz set): a round of its own | not this round |
@@ -198,3 +198,40 @@ Later:
 | Upstream | Why |
 |---|---|
 | `test_embed_spv.py` | Once the 8 headers above are made again from their sources and checked on the console |
+
+### Batch 3a: movies, credits, the Grand Prix hacks, the minimap, the detail distance (30/12/2026)
+
+Four patch sets new to the port's 1.8.0 and 1.9.0 tables, at their end in upstream's order (`submap`, `credits`,
+`movierate`, `lodread`; `test_patches_order.py` keeps the released ones in place), each original word as the port's
+`sha256:` prefix of upstream's. gen.py checked all 27 sites against the 1.9.0 game and made the game's C again in 32 s;
+1.8.0's come along unchecked. The patch page's new hosts sit where the port had nothing: 0xb00-0xb9f (the 20 readers'
+pointers), 0xc00-0xc30 (movies), 0xc70 (detail distance).
+
+Taken:
+
+| Upstream | What | Where |
+|---|---|---|
+| 52d6e80d (#1178) | The full-screen movies and the end credits' names keep real time below 60 fps (set `movierate`, `MKWMP_MOVIE_RATE_PATCH`, on): a movie takes the frame's ticks in pictures, two at most, with 16 MiB of the decoder's work memory for its player's second picture. Without upstream's page marks (`mem_mark`: the port has no `MKW_PAGE_MARKS`, and neither the stack frame nor the credits' page is GPU memory) and without 74caedf3's 120 Hz branch: the interval is the present's | `core/boot/movie_rate.c`, `movie_rate.h` (new), `patches.c`, the tables |
+| 4f3f135f (backfill from 0.1.28) | Hide free roam's minimap (`MKWMP_HIDE_FREE_MAP`, Hacks tab, off; set `submap`, one word) | the tables, `cfg.c`, `settings_tabs.cpp` |
+| 0b5ee7e1, 20eca344 | The end credits after any cup (`MKWMP_SHOW_CREDITS`, Hacks tab, off; set `credits`: `cmp w8, w9` becomes `cmp w8, w8`), and the first course of each cup chosen in the Hacks tab by its English name (`row_gp_course`) | the tables, `cfg.c`, `settings_tabs.cpp` |
+| 56b62d84 (classic.c part; backfill from 0.1.28) | `MKWMP_GP_COURSE`: every cup starts on that course (`gp_first_course`); a name that is not a course of the archive is logged and left alone | `core/hacks/classic.c`, `cfg.c` |
+| 1d7743ad | `MKWMP_GP_RACE` (Hacks tab, 1-4): every cup starts at that race, its course list cut in place (`gp_from_race`) | `classic.c`, `cfg.c`, `settings_tabs.cpp` |
+| b8fcff96 (backfill from 0.1.28; #1355), 7db312b3 (#1454) | The detail distance live on 1.8.0 and 1.9.0 (the preparation method's vtable slot, `lod_prepare_slot` / `_fn`; 1.9.0 reads `LODDistanceRatio` and never uses it, so the setting did nothing there), and `dynamic` (set `lodread`, `MKWMP_LOD_READ`, on: each of the 20 readers of the factor loads its own from the patch page; simpler models from 1/8 of the console's distance, objects drawn from half of it up while frames come late). A split race's players come from the controller applet's last answer (`ov_hid_players`, new in `sdk/ov/ov_input.c`), where upstream counts the views of the replay's frame (`vk_exec_frame_views`, a shadow census the port has not): after a split race, a race of one counts 30 fps as on time until the game shows the applet again | `core/boot/lod_distance.c` (new), `version.c`, `version.h`, `boot.c`, `patches.c`, `sdk/fs/romfs_res.c` (`detail_ratio`), `cfg.c`, `settings_tabs.cpp`, `host.h` |
+| the texts of all of these | Every new menu text and the Detail distance's new description in the port's 20 languages, from upstream's own translations (`UI_MENU_TEX_QUALITY_DYNAMIC` only as the detail distance's "Dynamic") | `i18n/ui/*.po`, `mkw.pot`, `gfx/nvn/host/ui_text.h` |
+
+The tests came along as `test_movie_rate.py`, `test_lod_distance.py`, `test_patches_credits.py`,
+`test_patches_submap.py`, `test_patches_order.py`, `test_settings_gp_course.py` and two cases in `test_classic.py`. The
+site tests read the port's `sha256:` words; the patch page for `movierate`'s comes from the `curves` set (the port has no
+`fpcam`).
+
+Left out:
+
+| Upstream | Why |
+|---|---|
+| b8fcff96, 7db312b3: the detail distance's 6 and 8 (3x and 4x) | Up to 4 (2x the console's) on the PS5's GPU; the code still takes up to 8 from mkwmp.ini |
+| 4f3f135f: 1.0.0's site, and its move of 1.0.0's `uiproj` and `pointer` sets | The PS5 plays 1.9.0 (1.8.0 best effort); the port's 1.0.0 table has neither set |
+| 4f3f135f: the test against a game's copy | gen.py checks every site's word against the game on each build |
+| 0b5ee7e1, 1d7743ad, 7db312b3: the whole-tab test of `settings_tabs.cpp` | The port has no test of the whole tab; the courses' row has its own |
+
+Not seen yet: none of this has run on the console. To check there: the credits after a cup below 60 fps (no silences),
+a cup started at race 4 and on another course, the minimap gone, and `dynamic` in a race of one and of four.

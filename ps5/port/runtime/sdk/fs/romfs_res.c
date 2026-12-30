@@ -26,6 +26,7 @@
 #include "ov.h"
 #include "platform/platform.h"
 #include "sha256.h"
+#include "version.h"
 
 #define ARCHIVE_DIR "System/GymlArchive/general_format.Product_"   // + the version and ".sarc.zs"
 #define MEMBER "Gyml/GamePerformanceGraphicsConfigGParam/30_Extendted.game__GamePerformanceGraphicsConfigGParam.bgyml"
@@ -176,14 +177,19 @@ static const char *write_overlay(int lines, float lod) {
 
 static int g_lines;   // romfs_resolution_lines
 
+// MKWMP_DETAIL_DISTANCE (Graphics tab) as the game's LODDistanceRatio, 2 in 1.0.0; 0: nothing to write, for the console's
+// value and for the versions whose distances core/boot/lod_distance.c sets while the game runs (1.8.0, 1.9.0): 1.9.0
+// reads this one and never uses it, and in one that did the setting would count twice. (MKWMP, mkw-recomp b8fcff96)
+static float detail_ratio(void) {
+    float lod = (float)cfg_double("MKWMP_DETAIL_DISTANCE");
+    return lod == 2.0f || rt_version()->lod_prepare_slot ? 0 : lod;
+}
+
 const char *romfs_resolution_overlay(void) {
     const char *v = cfg_value("MKWMP_RESOLUTION");
     int lines = strcmp(v, "original") ? atoi(v) : 0;
     if (lines < 0) lines = 0;
-    // MKWMP_DETAIL_DISTANCE (Graphics tab): the game's LODDistanceRatio, 2 in 1.0.0; the
-    // console's value writes nothing
-    float lod = (float)cfg_double("MKWMP_DETAIL_DISTANCE");
-    if (lod == 2.0f) lod = 0;
+    float lod = detail_ratio();
     if (!lines && lod <= 0) return NULL;
     const char *dir = write_overlay(lines, lod);
     if (dir && lines) g_lines = lines;

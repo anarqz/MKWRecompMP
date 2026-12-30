@@ -35,6 +35,7 @@ static PlatMutex lock = PLAT_MUTEX_INIT;
 static uint32_t styles = STYLE_FULL_KEY;
 static uint32_t supported = ~0u, disconnected;   // id bits: SetSupportedNpadIdType, DisconnectNpad
 static int enabled, multi;                      // multi: the applet handed out two or more players
+static int applet_players;                      // (MKWMP) how many it handed out last, 0 before (ov_hid_players)
 static int8_t assigned[8] = {0, 1, 2, 3, 4, 5, 6, 7};   // the player whose controller each id reads (SwapNpadAssignment)
 static int64_t sample;
 
@@ -167,7 +168,7 @@ static void ov_controller_support(Cpu *c) {
     while (have < hi && (mask >> have & 1)) have++;   // players 1..have, without a gap
     int players = have >= lo ? have : 0;
     plat_mutex_lock(&lock);
-    if (players) multi = players > 1, disconnected = 0;
+    if (players) multi = players > 1, disconnected = 0, __atomic_store_n(&applet_players, players, __ATOMIC_RELAXED);
     uint32_t selected = pad_id();
     plat_mutex_unlock(&lock);
     rt_log("hid: controller applet asks for %d-%d players, %d with a controller: %d players%s", arg[0], arg[1], have,
@@ -180,6 +181,10 @@ static void ov_controller_support(Cpu *c) {
     if (out) *out = (ControllerSupportResult){.players = (int8_t)players, .selected = selected};
     ret_x(c, 0);
 }
+
+// (MKWMP) The players the controller applet last handed out, 0 before it was shown: 3 or 4 is a split race, which the
+// console runs at 30 fps (core/boot/lod_distance.c)
+int ov_hid_players(void) { return __atomic_load_n(&applet_players, __ATOMIC_RELAXED); }
 
 // ---- vibration and six-axis sensor
 // Handles are the SDK's (nn::hid::utility, sdk+0x4a6e00 and sdk+0x4a6ab0): byte 0 the style index (3 full-key,

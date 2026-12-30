@@ -64,6 +64,7 @@ static const char *const known[] = {
     "VK_PRESENT", "VK_RECORDER", "VK_SSBO_ALIGN", "VK_SUBGROUP", "VK_SUBGROUP_PIN", "VK_TEX_POOL_BLOCK_MIB", "VK_TEX_POOL_MIN", "VK_VALIDATION", "VOLUME", "MUSIC_VOLUME", "EFFECTS_VOLUME", "VOICE_VOLUME", "VRAM_HEADROOM", "VRAM_LOG", "VRAM_MARGIN", "VS_OUTS",
     "UPDATE_AS", "UPDATE_CHECK", "UPDATE_REPO", "START_SCREEN", "WINDOW_SIZE", "ZSTD_CHECK", "ZSTD_NATIVE",
     "CURVE_CHECK", "CURVE_NATIVE", "PATH_CHECK", "PATH_NATIVE",   // core/boot/curve_thin.c, path_score.c
+    "HIDE_FREE_MAP", "SHOW_CREDITS", "GP_COURSE", "GP_RACE", "MOVIE_RATE_PATCH", "LOD_READ", "LOD_DYNAMIC",   // (MKWMP, mkw-recomp 0.1.29)
 };
 
 // The mkwmp.ini section a key cfg_set may write goes to when the file lacks it (mkwmp.ini.example's sections).
@@ -96,7 +97,7 @@ static const struct { const char *key, *section; } sections[] = {
     {"TEXPRE_WB_PAUSE", "performance"},
     {"TRACE", "diagnostics"}, {"FLIGHT", "diagnostics"}, {"FLIGHT_SPIKE_MS", "diagnostics"},
     {"TURBO", "hacks"}, {"TURBO_SPEED", "hacks"}, {"SKIP_MOVIES", "hacks"}, {"SEED", "hacks"}, {"UNLOCK_ALL", "hacks"}, {"FREEZE_KEYS", "hacks"},
-    {"QUICK_RACE", "hacks"}, {"CLASSIC_GP", "hacks"}, {"CLASSIC_VS", "hacks"}, {"MODS", "launcher"}, {"MODS_ACK", "launcher"}, {"MODS_PLAYED", "launcher"},
+    {"QUICK_RACE", "hacks"}, {"HIDE_FREE_MAP", "hacks"}, {"GP_COURSE", "hacks"}, {"GP_RACE", "hacks"}, {"SHOW_CREDITS", "hacks"}, {"CLASSIC_GP", "hacks"}, {"CLASSIC_VS", "hacks"}, {"MODS", "launcher"}, {"MODS_ACK", "launcher"}, {"MODS_PLAYED", "launcher"},
     {"UPDATE_CHECK", "launcher"}, {"START_SCREEN", "launcher"}, {"DISCORD", "launcher"}, {"GAME_DIR", "launcher"}, {"PLAYER", "launcher"},
     {"SHORTCUT_ASKED", "launcher"},
 };
@@ -128,7 +129,9 @@ static const CfgMeta metas[] = {
     // Graphics: the console's look by default
     {"QUALITY", "console", "low|medium|console|high|ultra|custom", RESTART},   // the menu's presets; nothing reads it
     {"ANISO", "game", "game|2|4|8|16", RESTART}, {"TEX_QUALITY", "full", "full|half|quarter", RESTART},
-    {"DETAIL_DISTANCE", "2", "1|1.5|2|3|4", RESTART}, {"SHADOW_SIZE", "console", "console|1024|2048|3072|4096", RESTART},
+    // half of it is the factor on the console's distances; live on 1.8.0 and 1.9.0 (core/boot/lod_distance.c), else at
+    // start. (MKWMP, mkw-recomp b8fcff96, 7db312b3) without upstream's 6 and 8: four times the console's is enough here
+    {"DETAIL_DISTANCE", "2", "dynamic|1|1.5|2|3|4", LIVE}, {"SHADOW_SIZE", "console", "console|1024|2048|3072|4096", RESTART},
     // Sound, Controls, Menu
     // music, effects and voices by the file each sound was read from (audio/audio_tags.c)
     {"MUSIC_VOLUME", "100", "0..100", LIVE}, {"EFFECTS_VOLUME", "100", "0..100", LIVE}, {"VOICE_VOLUME", "100", "0..100", LIVE},
@@ -160,6 +163,7 @@ static const CfgMeta metas[] = {
     {"TEX_ALIAS", "1", "0|1", RESTART}, {"ZSTD_NATIVE", "1", "0|1", RESTART}, {"ZSTD_CHECK", "0", "0|1", RESTART},
     {"PATH_NATIVE", "1", "0|1", RESTART}, {"PATH_CHECK", "0", "0|1", RESTART},
     {"CURVE_NATIVE", "1", "0|1", RESTART}, {"CURVE_CHECK", "0", "0|1", RESTART},
+    {"LOD_READ", "1", "0|1", RESTART},   // core/boot/lod_distance.c: each reader its own factor (set lodread)
     // (MKWMP, mkw-recomp 8381e246 / f0529143) the ASTC texture cache (gfx/vk/tex/vk_texpre.c): off unless TEXPRE
     // names a folder (1: <data folder>/texpre); with it the GPU encoder's blocks are kept there (WRITEBACK), read on
     // threads of their own (ASYNC), up to MAX_MIB (0: no cap; 8192 here, mkw-recomp 40960: the PS5's drive is shared).
@@ -184,7 +188,11 @@ static const CfgMeta metas[] = {
     // Hacks: none of them on the console, all off by default
     {"TURBO", "off", "off|hold|toggle|on|until", LIVE}, {"TURBO_SPEED", "4", "2..8", LIVE},
     {"SKIP_MOVIES", "0", "0|1", LIVE}, {"SEED", "", NULL, RESTART},
+    {"HIDE_FREE_MAP", "0", "0|1", RESTART},   // set submap (recomp/patches-mkw*.txt): free roam's second view, #1033
     {"UNLOCK_ALL", "0", "0|1", RESTART}, {"FREEZE_KEYS", "0", "0|1", LIVE}, {"QUICK_RACE", "off", "off|tt|gp|free", RESTART},
+    {"GP_COURSE", "", NULL, RESTART},   // core/hacks/classic.c: the course a cup starts on (its file name)
+    {"GP_RACE", "1", "1|2|3|4", RESTART},   // core/hacks/classic.c: the race of a cup it starts at
+    {"SHOW_CREDITS", "0", "0|1", RESTART},   // set credits (recomp/patches-mkw*.txt): the credits after any cup
     {"CLASSIC_GP", "0", "0|1", LIVE},   // core/hacks/classic.c: the cups' intermissions become laps on one course
     {"CLASSIC_VS", "0", "0|1", LIVE},   // core/hacks/classic.c: VS races' routes become laps on one course
 };

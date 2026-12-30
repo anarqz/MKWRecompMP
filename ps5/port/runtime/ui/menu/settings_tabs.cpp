@@ -184,12 +184,16 @@ static void tab_graphics(float scale) {
     }
     static const UiTextId texq[] = {UI_MENU_TEX_QUALITY_FULL, UI_MENU_TEX_QUALITY_HALF, UI_MENU_TEX_QUALITY_QUARTER};
     opt_choice("MKWMP_TEX_QUALITY", UI_MENU_TEX_QUALITY, texq, 3, UI_MENU_TEX_QUALITY_DESC);
-    {   // the game's LODDistanceRatio (sdk/fs/romfs_res.c), 2 on the console
-        static const char *const vals[] = {"1", "1.5", "2", "3", "4"};
-        const char *names[5] = {menu_text(UI_MENU_DETAIL_LOW), menu_text(UI_MENU_DETAIL_MEDIUM),
-                                menu_text(UI_MENU_DETAIL_CONSOLE), menu_text(UI_MENU_DETAIL_HIGH),
-                                menu_text(UI_MENU_DETAIL_ULTRA)};
-        opt_choice_list("MKWMP_DETAIL_DISTANCE", UI_MENU_DETAIL, vals, names, 5, UI_MENU_DETAIL_DESC);
+    {   // the game's own scale (core/boot/lod_distance.c, sdk/fs/romfs_res.c), 2 on the console: shown as a factor of it.
+        // (MKWMP, mkw-recomp b8fcff96, 7db312b3) dynamic first; upstream's 6 and 8 left out
+        static const char *const vals[] = {"dynamic", "1", "1.5", "2", "3", "4"};
+        static const UiTextId level[] = {UI_MENU_DETAIL_LOW, UI_MENU_DETAIL_MEDIUM, UI_MENU_DETAIL_CONSOLE,
+                                         UI_MENU_DETAIL_HIGH, UI_MENU_DETAIL_ULTRA};
+        char text[5][64];
+        const char *names[6] = {menu_text(UI_MENU_TEX_QUALITY_DYNAMIC), text[0], text[1], text[2], text[3], text[4]};
+        for (int i = 0; i < 5; i++) snprintf(text[i], sizeof text[i], "%s (%gx)", menu_text(level[i]), atof(vals[i + 1]) / 2);
+        opt_choice_list("MKWMP_DETAIL_DISTANCE", UI_MENU_DETAIL, vals, names, 6, UI_MENU_DETAIL_DESC);
+        if (!strcmp(cfg_value("MKWMP_DETAIL_DISTANCE"), "dynamic")) opt_text(UI_MENU_DETAIL_DYNAMIC);
     }
     {   // the cascaded shadow map size (core/boot/patches.c, set shadow)
         static const char *const vals[] = {"console", "1024", "2048", "3072", "4096"};
@@ -499,6 +503,34 @@ static void tab_advanced(float scale) {
     }
 }
 
+// The course every Grand Prix cup starts on (hacks/classic.c), under its English name: the start screen has the row too,
+// where the RomFS is not open yet and the game's own texts cannot be read. (MKWMP, mkw-recomp 0b5ee7e1, 20eca344)
+static void row_gp_course(void) {
+    static const char *const files[] = {
+        "", "Race_FirstCircuit_A_00", "Race_Central_A_00", "Race_WestCity_A_00", "Race_DonkeyKong_A_00",
+        "Race_DesertHills_A_00", "Race_ShyGuyBazaar_A_00", "Race_WarioStadium_A_00", "Race_AirshipFortress_A_00",
+        "Race_DKPass_A_00", "Race_IceBuildings_A_00", "Race_SFCMarioCircuit_A_00", "Race_WarioShipyard_A_00",
+        "Race_KoopaTroopaBeach_A_00", "Race_LagoonCity_A_00", "Race_RaftingRiver_A_00", "Race_PeachBeach_A_00",
+        "Race_StormClouds_A_00", "Race_DinoBones_A_00", "Race_MooMooFarm_A_00", "Race_ChocoMountain_A_00",
+        "Race_ToadFactory_A_00", "Race_Lava_A_00", "Race_Coaster_A_00", "Race_Cinema_A_00", "Race_BigTree_A_00",
+        "Race_SnowMountain_A_00", "Race_DKJungleParkway_A_00", "Race_DinoDinoJungle_A_00", "Race_Cave_A_00",
+        "Race_Rainbow_A_00",
+    };
+    const char *names[] = {
+        menu_text(UI_MENU_GP_COURSE_OWN), "Mario Bros. Circuit", "Peach Stadium", "Crown City", "DK Spaceport",
+        "Desert Hills", "Shy Guy Bazaar", "Wario Stadium", "Airship Fortress",
+        "DK Pass", "Sky-High Sundae", "Mario Circuit", "Wario Shipyard",
+        "Koopa Troopa Beach", "Salty Salty Speedway", "Cheep Cheep Falls", "Peach Beach",
+        "Great ? Block Ruins", "Dry Bones Burnout", "Moo Moo Meadows", "Choco Mountain",
+        "Toad's Factory", "Bowser's Castle", "Whistlestop Summit", "Boo Cinema", "Acorn Heights",
+        "Starview Peak", "Faraway Oasis", "Dino Dino Jungle", "Dandelion Depths",
+        "Rainbow Road",
+    };
+    constexpr int N = sizeof files / sizeof *files;
+    static_assert(N == sizeof names / sizeof *names);
+    opt_choice_list("MKWMP_GP_COURSE", UI_MENU_GP_COURSE, files, names, N, UI_MENU_GP_COURSE_DESC);
+}
+
 // Shortcuts the console does not have (core/hacks/): all off by default, marked experimental.
 static void tab_hacks(float scale) {
     opt_begin("##hacks", scale);
@@ -521,6 +553,7 @@ static void tab_hacks(float scale) {
     opt_toggle("MKWMP_SKIP_MOVIES", UI_MENU_SKIP_MOVIES, UI_MENU_SKIP_MOVIES_DESC);
     locked_next();
     row_set_or_not("MKWMP_SEED", UI_MENU_SEED, UI_MENU_SEED_DESC, "1");
+    opt_toggle("MKWMP_HIDE_FREE_MAP", UI_MENU_HIDE_FREE_MAP, UI_MENU_HIDE_FREE_MAP_DESC);   // (MKWMP, mkw-recomp 4f3f135f)
     opt_toggle("MKWMP_UNLOCK_ALL", UI_MENU_UNLOCK_ALL, UI_MENU_UNLOCK_ALL_DESC);
     static const UiTextId quick[] = {UI_MENU_OFF, UI_MENU_QUICK_RACE_TT, UI_MENU_QUICK_RACE_GP, UI_MENU_QUICK_RACE_FREE};
     opt_choice("MKWMP_QUICK_RACE", UI_MENU_QUICK_RACE, quick, 4, UI_MENU_QUICK_RACE_DESC);
@@ -528,6 +561,9 @@ static void tab_hacks(float scale) {
     locked_next();
     opt_toggle("MKWMP_FREEZE_KEYS", UI_MENU_FREEZE_KEYS, UI_MENU_FREEZE_KEYS_DESC);
 #endif
+    row_gp_course();   // (MKWMP, mkw-recomp 0b5ee7e1, 1d7743ad: the first course, the first race, the credits)
+    opt_slider("MKWMP_GP_RACE", UI_MENU_GP_RACE, 1, 4, UI_MENU_GP_RACE_DESC, 1, "%.0f");
+    opt_toggle("MKWMP_SHOW_CREDITS", UI_MENU_SHOW_CREDITS, UI_MENU_SHOW_CREDITS_DESC);
     opt_toggle("MKWMP_CLASSIC_GP", UI_MENU_CLASSIC_GP, UI_MENU_CLASSIC_GP_DESC);
     opt_toggle("MKWMP_CLASSIC_VS", UI_MENU_CLASSIC_VS, UI_MENU_CLASSIC_VS_DESC);
     opt_end();

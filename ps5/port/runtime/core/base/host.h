@@ -325,6 +325,7 @@ void ctl_run(char *line);                                  // one ctl command no
 void rt_shot_request(const char *path);                    // the next presented frame to path, full size (boot.c)
 void gfx_aspect_set(float a);  // gfx_present.c, from patches.c: MKWMP_ASPECT's width / height when wider than 16:9, else 0
 int ov_movie_playing(void);  // ov_codec.c: a full-screen movie (1280 wide or more) gave a frame in the last half second
+int ov_hid_players(void);    // ov_input.c: the players the controller applet last handed out, 0 before it was shown
 uint64_t frame_step_ticks(void);                           // game time since the first present in 60 Hz ticks (input scripts)
 // In-launch A/B measurement: MKWMP_AB=<seconds> splits the A/B clock (frame_ab_clock_us) into blocks of that much
 // game time in the order A B B A (repeated; B A A B with MKWMP_AB_INVERT=1); rt_ab() is 1 in the B blocks, 0 in A
@@ -383,6 +384,8 @@ void race_scene_host(uint64_t patch_page);                 // race_scene.c: regi
 void race_scene_init(uint64_t patch_page);                 // point the race nodes' start slots at it (after seqwatch)
 void scene_order_host(uint64_t patch_page);                // scene_order.c: register its host function (patches.c)
 void scene_order_init(uint64_t patch_page);                // the haze map's draw waits for the scene block (its slot)
+void lod_distance_host(uint64_t patch_page);               // lod_distance.c: register its host function (patches.c)
+void lod_distance_init(uint64_t patch_page);               // MKWMP_DETAIL_DISTANCE, live (a vtable slot), and set lodread
 int race_scene_on(void);                                   // the game is in a race (game.c: 20 and 15 fps only there)
 int race_scene_clean_take(void);                           // 1 once when a race ends or a course map/load begins
 int race_scene_course(void);       // the course is on screen: a race, its standings after the finish, free roam

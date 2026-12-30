@@ -21,6 +21,7 @@
 #include "gfx.h"
 #include "hacks.h"
 #include "host.h"
+#include "movie_rate.h"
 #include "version.h"
 
 #define OUTPUT_SIZE 0xfd0   // patch page offset of the output size (recomp/patches-mkw.txt, set output)
@@ -40,6 +41,8 @@
 #define UI_ROWS2_HOST 0xf40      // patch page offset of host_ui_rows2 (set aspect, 1.8.0)
 #define FX_VIEW_HOST 0xf20       // patch page offset of host_fx_view (set aspect)
                                  // 0xe00-0xef0: race_scene.c, one per node (RT_RACE_HOST)
+// 0xc70: lod_distance.c host_lod_prepare; 0xb00-0xb9f: its 20 readers' pointers (set lodread)
+// 0xc00-0xc30: movie_rate.c (set movierate)
 // The guest functions the sets call or recognise, per game version (version.h; 1.0.0: main+0x233358 RenderBuffer
 // creation, main+0x8eb6b0 the render-buffer allocator setup that main+0x37b520 allocates from, main+0x67aa40 operator
 // new(size, heap, alignment), main+0x8eb9dc one pool of that allocator, main+0x922088 and main+0x15585a8 two
@@ -574,6 +577,8 @@ void rt_patch_hosts(void) {
     if (g->npatch_sets) frame_rate_host(g->patch_page);
     if (g->npatch_sets) race_scene_host(g->patch_page);
     if (g->npatch_sets) scene_order_host(g->patch_page);
+    if (g->npatch_sets) lod_distance_host(g->patch_page);   // (MKWMP, mkw-recomp b8fcff96)
+    if (g->npatch_sets) movie_rate_host(g->patch_page);     // (MKWMP, mkw-recomp 52d6e80d)
     if (g->npatch_sets) rt_register_host(g->patch_page + CAMERA_EVENT_HOST, host_camera_event);
     if (rt_version()->camera_service) {
         camera_absent_fn = hostfn_register("camera: absent", camera_absent);

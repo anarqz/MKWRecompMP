@@ -22,7 +22,7 @@ Pieces of `runtime/` built alone: audio, controllers, memory caps, settings and 
 | `test_fps_auto.py` | `MKWMP_FPS=auto`'s controller (`core/boot/fps_auto.c`) on model frame series: steady intervals, stalls, frames the pacer catches up, the way back to a faster interval |
 | `test_kernel_svc.py` | Thread SVCs (`core/kernel/kernel_svc.c`) against Atmosphère's: a new thread starts with its creator's FPCR, core masks and ideal cores |
 | `test_hostfn.py` | What `call_original` runs under a plugin's override (`cpu/hostfn.c`): the runtime's own replacement of that name when it has one, the game's function otherwise |
-| `test_classic.py` | Classic Grand Prix (`core/hacks/classic.c`): a place its scan found is checked again before it is written, and pages the game frees meanwhile are left out |
+| `test_classic.py` | Classic Grand Prix (`core/hacks/classic.c`): a place its scan found is checked again before it is written, and pages the game frees meanwhile are left out; (mkw-recomp 0.1.29) the first course and the first race of a cup |
 | `test_romfs_mods.py` | Mods over the RomFS (`sdk/fs/romfs.c`): one that does not fit this copy of the game is left out with a log line and the next still loads |
 | `test_fs_host_nested.py` | Folders inside the save that are not the game's are not listed (`sdk/fs/fs_host.c`) |
 | `test_ov_math.py` | The host `powf` (`sdk/ov/powf_usual.h`): a hash of a million results that were the SDK's bits, and the cases left to the SDK |
@@ -44,6 +44,11 @@ Pieces of `runtime/` built alone: audio, controllers, memory caps, settings and 
 | `test_vk_usnap_collect.py` | (mkw-recomp 0.1.29) The uniform snapshot keeps each range once (`gfx/vk/mem/vk_usnap.c` `collect_add`, `MKWMP_USNAP_DEDUP`), nothing remembered from the submission before, the same set past the table's size |
 | `test_vk_exec_cb_scratch.py` | (mkw-recomp 0.1.29) The draws' transient buffers require coherent memory (`gfx/vk/exec/vk_exec_cb.c` `scratch`) |
 | `test_glyphs.py` | (mkw-recomp 0.1.29) The button icon sheet is drawn off the render path (`ui/glyphs/glyphs.c`): a change starts a thread, the old icons stay until its picture is whole, the upload only copies it |
+| `test_movie_rate.py` | (mkw-recomp 0.1.29) The full-screen movies and the credits' names on frames of two ticks (`core/boot/movie_rate.c`), and the set `movierate`'s sites: each a `bl` to its host function on the patch page |
+| `test_lod_distance.py` | (mkw-recomp 0.1.29) The detail distance (`core/boot/lod_distance.c` whole): half the setting on the game's own factor, live; `dynamic`'s factors per reader, 30 fps on time with three or four players; the slot left alone when it is not the method |
+| `test_patches_credits.py`, `test_patches_submap.py` | (mkw-recomp 0.1.29) The sets `credits` (the credits after any cup) and `submap` (no free roam minimap) in the 1.8.0 and 1.9.0 tables: off by default, their one site each |
+| `test_patches_order.py` | (mkw-recomp 0.1.29) The sets of the last release keep their place in each table, a new one goes at the end, no more than `RT_MAX_PATCH_SETS` |
+| `test_settings_gp_course.py` | (mkw-recomp 0.1.29) The Hacks tab's first course of each cup: 30 courses and the cup's own, under their English names |
 | `test_dispatch_uncalled.py` | (mkw-recomp 0.1.29) The patch page's hooks a test run never called (`cpu/dispatch.c` `rt_host_uncalled`) |
 | `test_vk_astc.py` | (mkw-recomp 0.1.29) The ASTC decoder (`gfx/vk/tex/vk_astc.c`): the colour quantization table is the specification's search it replaces, where the shader reads it; the release destroys every pipeline once, the 8x8 one's too; the SPIR-V header is its shader's |
 | `test_seqwatch_objects.py` | (mkw-recomp 0.1.29) `MKWMP_FN_WATCH` names every object past the function's line limit (`core/diag/seqwatch.c` `fn_new_object`) |

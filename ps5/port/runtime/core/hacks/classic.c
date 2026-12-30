@@ -160,6 +160,34 @@ static const ClassicCourse *classic_dest(const ClassicCourse *c, int nc, const C
     return to && !to->inter ? to : NULL;
 }
 
+// MKWMP_GP_COURSE=<course file name, Race_Cinema_A_00> (Hacks tab, default the cup's own): the first race of every Grand
+// Prix cup is on that course, so MKWMP_QUICK_RACE=gp reaches it and drives on it by itself. Its id, 0 when it is unset or
+// not a course of this archive. (MKWMP, mkw-recomp 56b62d84)
+static uint32_t gp_first_course(const ClassicCourse *c, int nc) {
+    const char *want = cfg_get("MKWMP_GP_COURSE");
+    if (!want || !*want) return 0;
+    uint32_t id = murmur3(want, strlen(want));
+    if (classic_course(c, nc, id)) return id;
+    rt_log("grand prix: MKWMP_GP_COURSE=%s is not a course of this game", want);
+    return 0;
+}
+
+// MKWMP_GP_RACE=<1-4> (Hacks tab, default 1): every Grand Prix cup starts at that race and has only the ones from it on,
+// so the end of a cup (its ceremony, the credits) is one race away. The BYML array that entry e points to loses its first
+// elements in place: the types of 4 elements or fewer take one word, so its values stay where they are. (MKWMP,
+// mkw-recomp 1d7743ad)
+static void gp_from_race(uint8_t *b, size_t n, const uint8_t *e, uint32_t from) {
+    uint8_t t;
+    if (from < 2 || !byml_elem(b, n, e, from - 1, &t)) return;
+    uint8_t *arr = b + u32(e + 4);
+    uint32_t count = u24(arr + 1), left = count - (from - 1);
+    if (count > 4) return;
+    memmove(arr + 4, arr + 4 + from - 1, left);
+    memset(arr + 4 + left, 0, 4 - left);
+    memmove(arr + 8, arr + 8 + 4 * (from - 1), 4 * left);
+    arr[1] = (uint8_t)left, arr[2] = arr[3] = 0;
+}
+
 // The intermissions in s (the decompressed archive, n bytes) and their destinations' courses, into rec
 // (CLASSIC_SLOTS entries): their number. Those of the Grand Prix cups (MKWMP_CLASSIC_GP) and every area's routes to its
 // neighbours (CourseAreaGParam CourseEx, MKWMP_CLASSIC_VS: a VS race after the first drives the route from the course
@@ -217,11 +245,19 @@ static int classic_patch(uint8_t *s, size_t n, ClassicSlot *rec, const int write
         for (int j = 0; j < ncups && !in_gp; j++) in_gp = strlen(cups[j]) == sl && !strncmp(cups[j], st, sl);
         if (!in_gp) continue;
         uint8_t *list = byml_get(b, len, u32(b + 12), "CourseList"), t;
+        uint32_t first = gp_first_course(course, ncourse);
+        int from_race = cfg_int("MKWMP_GP_RACE");
+        gp_from_race(b, len, list, from_race > 0 ? (uint32_t)from_race : 1);
         for (uint32_t j = 0;; j++) {
             uint32_t at = byml_elem(b, len, list, j, &t);
             if (!at) break;
             uint8_t *id = t == 0xC1 ? byml_get(b, len, u32(b + at), "CourseId") : NULL;
             if (!id || (id[3] != 0xD3 && id[3] != 0xD1)) continue;
+            if (!j && first) {
+                memcpy(id + 4, &first, 4);
+                rt_log("grand prix: %.*s starts on %s (MKWMP_GP_COURSE)", (int)sl, st, cfg_get("MKWMP_GP_COURSE"));
+                continue;
+            }
             const ClassicCourse *from = classic_course(course, ncourse, u32(id + 4));
             if (!from || !from->inter) continue;
             const ClassicCourse *to = classic_dest(course, ncourse, area, narea, from->id);

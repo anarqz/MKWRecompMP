@@ -254,3 +254,49 @@ site curves main 2572ffc sha256:1ae6d7f8c172d8cb 944ab72d   # same
 site curves main 29da094 sha256:03d2b161b47443c8 94391b07   # same
 site curves main 29da1cc sha256:a916abe8b7978343 94391ab9   # same
 site curves main 511d2c sha256:71839b856e3d1d99 94cc3bdd   # bl main+0x512050 -> host_point_curve (patch page + 0xca0)
+
+# Free roam's round minimap (SubMonitor, #1033) is a second camera's view of the world, drawn every frame. Its manager's
+# step (main+0x991d10) takes a request {int views, bool set; int second, bool set} and draws the second view when `second`
+# is 1; the set reads 0 there, the value the game itself asks for when it closes the map.
+set submap MKWMP_HIDE_FREE_MAP 0
+site submap main 991fc8 sha256:68165e45f5b0120a 2a1f03ea   # ldr w10, [x10, #8] -> mov w10, wzr
+
+# The end credits after any Grand Prix cup (MKWMP_SHOW_CREDITS, Hacks tab): the awards (main+0x1d5f380) ask for them only
+# when the cup's id is murmur3("Special").
+set credits MKWMP_SHOW_CREDITS 0
+site credits main 1d5f46c sha256:a01b352d515aef1b 6b08011f   # cmp w8, w9 -> cmp w8, w8; 1.8.0's 1d1f03c
+
+# The full-screen movies at the frame's own length (core/boot/movie_rate.c, #1178): their speed, a fixed 1.0 where the
+# small movies' is the frame's ticks (main+0x254cb10, and twice in main+0x436cf0), and the end credits' names, which
+# step once a call (main+0x251c690). main+0x8357f0 makes a full-screen player with room for 1 picture a frame: 2, as
+# the small ones', with 16 MiB of the decoder's work memory. 1.0.0's are other code.
+set movierate MKWMP_MOVIE_RATE_PATCH 1
+site movierate main 254cb7c sha256:d27e0a729bb98890 944b5029   # fmov s1, #1.0 -> bl host_movie_speed_s1 (patch page + 0xc20); 1.8.0's 251a67c
+site movierate main 4372b4 sha256:4cf2ff2eccf6d339 94cfa65f   # fmov s0, #1.0 -> bl host_movie_speed_s0 (patch page + 0xc30); 1.8.0's 36b704
+site movierate main 437330 sha256:4cf2ff2eccf6d339 94cfa640   # same; 1.8.0's 36b780
+site movierate main 251c6c8 sha256:a5631fdddd72f642 944c1152   # ldr w8, [x19, #0x444] -> bl host_credits_count (patch page + 0xc10); 1.8.0's 24e9a48
+site movierate main 835880 sha256:db15887a2e9d86a6 94bface0   # mov w0, #0x1a0 -> bl host_movie_room (patch page + 0xc00); 1.8.0's 806880
+
+# Detail distance by reader (core/boot/lod_distance.c): each place that multiplies a distance by the factor main+0x37913e4 takes
+# its address from the patch page (0xb00 + 8 * i) instead of the GOT, so the simpler models can come nearer than objects vanish.
+set lodread MKWMP_LOD_READ 1
+site lodread main 1748 sha256:53d32e71648d0b9b @page:x9 f9458129   # ldr x9 of the factor, reader 0
+site lodread main 1b6c sha256:53d32e71648d0b9b @page:x9 f9458529   # ldr x9 of the factor, reader 1
+site lodread main 22278 sha256:ea9beea577776250 @page:x8 f9458908   # ldr x8 of the factor, reader 2
+site lodread main 24e88 sha256:2350cf9da648086b @page:x10 f9458d4a   # ldr x10 of the factor, reader 3
+site lodread main 26340 sha256:2350cf9da648086b @page:x10 f945914a   # ldr x10 of the factor, reader 4
+site lodread main 2d988 sha256:ea9beea577776250 @page:x8 f9459508   # ldr x8 of the factor, reader 5
+site lodread main 2f424 sha256:53d32e71648d0b9b @page:x9 f9459929   # ldr x9 of the factor, reader 6
+site lodread main 2f808 sha256:53d32e71648d0b9b @page:x9 f9459d29   # ldr x9 of the factor, reader 7
+site lodread main 314f4 sha256:53d32e71648d0b9b @page:x9 f945a129   # ldr x9 of the factor, reader 8
+site lodread main 318d4 sha256:53d32e71648d0b9b @page:x9 f945a529   # ldr x9 of the factor, reader 9
+site lodread main 35934 sha256:2350cf9da648086b @page:x10 f945a94a   # ldr x10 of the factor, reader 10
+site lodread main 35ff0 sha256:ea9beea577776250 @page:x8 f945ad08   # ldr x8 of the factor, reader 11
+site lodread main 36590 sha256:2350cf9da648086b @page:x10 f945b14a   # ldr x10 of the factor, reader 12
+site lodread main 36b9c sha256:2350cf9da648086b @page:x10 f945b54a   # ldr x10 of the factor, reader 13
+site lodread main 3986c sha256:ea9beea577776250 @page:x8 f945b908   # ldr x8 of the factor, reader 14
+site lodread main 39ae8 sha256:53d32e71648d0b9b @page:x9 f945bd29   # ldr x9 of the factor, reader 15
+site lodread main 39f64 sha256:53d32e71648d0b9b @page:x9 f945c129   # ldr x9 of the factor, reader 16
+site lodread main 4433c sha256:53d32e71648d0b9b @page:x9 f945c529   # ldr x9 of the factor, reader 17
+site lodread main 44598 sha256:53d32e71648d0b9b @page:x9 f945c929   # ldr x9 of the factor, reader 18
+site lodread main c0f1ec sha256:2350cf9da648086b @page:x10 f945cd4a   # ldr x10 of the factor, reader 19

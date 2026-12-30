@@ -6,6 +6,8 @@ over model memory: the scan takes seconds, so a place it found may have been fre
 - a word in memory that is no longer readable, or whose readable range ends inside it, stops the hit.
 - the scan reads a copy (live_scan_copy): a page the game frees while it runs is left out, and the groups before and
   after it are still found (#1318, #1325: the scan read the page itself and the game closed).
+- (MKWMP, mkw-recomp 56b62d84 and 1d7743ad's cases) MKWMP_GP_COURSE names a course of the archive or is left alone;
+  MKWMP_GP_RACE cuts a cup's course list in place from that race on, 4 elements or fewer, and leaves a longer one.
 
 Usage: uv run pytest tests/runtime/test_classic.py
 """
@@ -117,3 +119,88 @@ def test_a_page_freed_during_the_scan_is_left_out(exe: Path, hole: str, pages: s
     r = srccut.run(exe, "scan", hole)
     assert r.returncode == 0, r.stderr
     assert r.stdout.strip() == pages
+
+
+FIRST = r"""
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct { uint32_t id, dest; int inter; char name[96]; } ClassicCourse;
+static const char *cfg_get(const char *k) { return getenv(k); }
+#define rt_log(...) printf("not a course\n")
+#include "first.inc"
+
+int main(void) {
+    static ClassicCourse c[2];
+    const char *n[2] = {"Race_FirstCircuit_A_00", "Race_Cinema_A_00"};
+    for (int i = 0; i < 2; i++) c[i].id = murmur3(n[i], strlen(n[i]));
+    uint32_t id = gp_first_course(c, 2);
+    printf("%d\n", !id ? -1 : id == c[1].id ? 1 : 0);
+    return 0;
+}
+"""
+
+
+@pytest.mark.parametrize(
+    ("want", "says"),
+    [(None, "-1"), ("", "-1"), ("Race_Cinema_A_00", "1"), ("Race_Nowhere", "not a course\n-1")],
+)
+def test_mkwmp_gp_course(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch, want: str | None, says: str
+) -> None:
+    heads = (
+        "static uint32_t murmur3(",
+        "static const ClassicCourse *classic_course(",
+        "static uint32_t gp_first_course(",
+    )
+    cut = "\n".join(
+        [
+            srccut.between(SOURCE, "static uint32_t u32(", "static uint32_t u24("),
+            *(srccut.function(SOURCE, h) for h in heads),
+        ]
+    )
+    exe = srccut.build(tmp_path_factory.mktemp("first"), FIRST, {"first.inc": cut}, flags=("-std=gnu11",))
+    if want is None:
+        monkeypatch.delenv("MKWMP_GP_COURSE", raising=False)
+    else:
+        monkeypatch.setenv("MKWMP_GP_COURSE", want)
+    r = srccut.run(exe)
+    assert r.returncode == 0 and r.stdout.strip() == says, r.stderr
+
+
+FROM_RACE = r"""
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static uint32_t u32(const uint8_t *p) { uint32_t v; memcpy(&v, p, 4); return v; }
+#include "race.inc"
+
+int main(int argc, char **argv) {   // a list of argv[1] races, started at argv[2]: the races read back, then what follows it
+    int count = atoi(argv[1]);
+    uint8_t b[128] = {0};
+    b[16] = 0xC0, b[17] = (uint8_t)count;
+    uint32_t values = 20 + ((uint32_t)(count + 3) & ~3u);
+    for (int i = 0; i < count; i++) b[20 + i] = (uint8_t)(0xC0 + i), b[values + 4 * i] = (uint8_t)(11 * (i + 1));
+    b[values + 4 * count] = 0x77;
+    uint8_t e[8] = {0, 0, 0, 0xC0, 16}, t;
+    gp_from_race(b, sizeof b, e, (uint32_t)atoi(argv[2]));
+    for (uint32_t i = 0, at; (at = byml_elem(b, sizeof b, e, i, &t)); i++) printf("%u:%x ", u32(b + at), t);
+    printf("| %x\n", b[values + 4 * count]);
+    return argc != 3;
+}
+"""
+
+
+@pytest.mark.parametrize(
+    ("count", "race", "says"),
+    [("4", "1", "11:c0 22:c1 33:c2 44:c3"), ("4", "2", "22:c1 33:c2 44:c3"), ("4", "4", "44:c3"),
+     ("3", "3", "33:c2"), ("3", "4", "11:c0 22:c1 33:c2"), ("5", "2", "11:c0 22:c1 33:c2 44:c3 55:c4")],
+)  # fmt: skip
+def test_mkwmp_gp_race(tmp_path_factory: pytest.TempPathFactory, count: str, race: str, says: str) -> None:
+    heads = ("static uint32_t u24(", "static uint32_t byml_elem(", "static void gp_from_race(")
+    cut = "\n".join(srccut.function(SOURCE, h) for h in heads)
+    exe = srccut.build(tmp_path_factory.mktemp("race"), FROM_RACE, {"race.inc": cut}, flags=("-std=gnu11",))
+    assert srccut.run(exe, count, race).stdout.strip() == f"{says} | 77"
