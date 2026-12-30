@@ -1,3 +1,14 @@
+**MKWRecompMP 2.1.10**: Infinity installs mkw-recomp 0.1.29.
+
+**Infinity Launcher**
+
+- **mkw-recomp 0.1.29.** A new install of Mario Kart World from the Infinity Launcher, or an update of one, now gets mkw-recomp 0.1.29 instead of 0.1.26.
+
+**Updating**
+
+- **Not required.** 2.1.4 to 2.1.9 keep playing online, in the same lobbies. Nothing else changes in the mod or the game.
+
+---
 **MKWRecompMP 2.1.9**: the PS5 version uses the DualSense's triggers and speaker.
 
 **PS5**

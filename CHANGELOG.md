@@ -2,7 +2,9 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
-## Unreleased
+## 2.1.10 — 2026-12-30
+
+Not required: servers keep `min_mod_version = "2.1.4"`.
 
 - **Infinity installs mkw-recomp 0.1.29.** The app's `infinity.json` names 0.1.29 (it named 0.1.26): its five packages, with their sizes and SHA-256 from adriadam10/mkw-recomp's v0.1.29 release. mkw-recomp's plugin header (`runtime/plugin/mkw_plugin.h`) has not changed since 0.1.26. The mod itself has not been run on 0.1.29 yet.
 
