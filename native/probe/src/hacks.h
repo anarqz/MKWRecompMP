@@ -9,7 +9,8 @@
 // (hide_hud, hide_hud_poll), input/input.c hack_listening gives every hack key's pad pair back to the game, and the menu
 // greys their rows out (ui/menu/settings_tabs.cpp locked_next), so a settings_set of them is refused then. The mod adds
 // nothing for them: they count as neutralised, as Turbo does, and the lock is held from going online until the player
-// has left (hacks_offline), also after a refusal. Older runtimes (0.1.20 to 0.1.28, the PS5 port) have none of them.
+// has left (hacks_offline), also after a refusal. Older runtimes (0.1.20 to 0.1.28) have none of them; the PS5 port has
+// them since its 0.1.29 batch 3b, with the same lock (the pad pairs there are L3 and a button).
 // Allowed online, as they change nothing of an online race (0.1.29's source): Unlock everything (the save's unlocks),
 // Skip movies; Straight to (MKW_QUICK_RACE, input_script.c: presses through the menus to a time trial, a Grand Prix or
 // free roam at start, all offline); Keep players 2-4 (MKW_KEEP_PLAYERS, keep_players.c: local players' Smart Steering
