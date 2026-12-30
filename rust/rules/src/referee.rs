@@ -733,7 +733,7 @@ impl Referee {
             session_count: false,
             rated: false,
             store: None,
-            mode: Mode::Majority,
+            mode: Mode::Shadow,
             early_secs: 0.0,
             matches: HashMap::new(),
             answered: HashSet::new(),
@@ -980,13 +980,26 @@ impl Referee {
             if m.final_ {
                 continue;
             }
-            if m.by_majority() && !m.early(mono) {
-                // past the early seconds: what the reports placed meanwhile counts now
+            if m.tracked() && !m.early(mono) {
+                // past the early seconds: what the reports placed meanwhile counts now (in shadow too, for its line)
                 m.note_placed(mono);
-                if m.complete_at.is_none() && m.complete() {
+                if m.by_majority() && m.complete_at.is_none() && m.complete() {
                     m.complete_at = Some(mono);
                 }
             }
+            // the old race's deadline from the first listing passed, and still nobody placed by a majority: a race
+            // whose players' games time out before a verdict (any size: half of the devices or more quiet). Logged
+            // before any verdict of this tick, so shadow (whose old deadline falls on this very moment) logs it too.
+            if m.tracked() && !m.unplaced_logged && m.placed_by_majority().is_empty()
+                && m.first_moved_at.is_some_and(|t| mono - t >= FINAL_SECS_RACE)
+            {
+                m.unplaced_logged = true;
+                eprintln!("referee: match {}: {FINAL_SECS_RACE} s since the first listing and a majority placed nobody \
+                           ({} of {} active reported: {})",
+                          m.key, m.reports.keys().filter(|u| !m.retired.contains(u)).count(), m.active(), m.reports_line());
+            }
+            // the tail's word: a majority's placed racers, or (battle, knockout, old and shadow) every listed one
+            let word = if m.by_majority() { "placed" } else { "listed" };
             let graced = m.complete_at.is_some_and(|t| mono - t >= GRACE_SECS);
             // a race goes by its placed racers ([`Match::placed`]); battle and knockout by every listed one, as before
             let (moved, first) = if m.by_majority() { (m.placed_moved_at, m.first_placed_at) } else { (m.moved_at, m.first_moved_at) };
@@ -995,13 +1008,13 @@ impl Referee {
             // only while nobody is placed: a placed race has its own deadline 60 s on, however long it ran
             let absolute = m.by_majority() && m.first_placed_at.is_none() && mono - m.opened_at >= ABSOLUTE_SECS_RACE;
             if idle && !graced {
-                eprintln!("referee: match {}: the order stood still {} s, final with {} of {} placed ({}); unplaced: {}",
+                eprintln!("referee: match {}: the order stood still {} s, final with {} of {} {word} ({}); unplaced: {}",
                           m.key, idle_secs(m), m.placed().len(), m.total, m.reports_line(), m.unplaced_line());
             } else if capped && !graced {
-                eprintln!("referee: match {}: {} s since the first finish, final with {} of {} placed ({}); unplaced: {}",
+                eprintln!("referee: match {}: {} s since the first finish, final with {} of {} {word} ({}); unplaced: {}",
                           m.key, FINAL_SECS_RACE, m.placed().len(), m.total, m.reports_line(), m.unplaced_line());
             } else if absolute && !graced {
-                eprintln!("referee: match {}: {} s since it opened, final with {} of {} placed ({}); unplaced: {}",
+                eprintln!("referee: match {}: {} s since it opened, final with {} of {} {word} ({}); unplaced: {}",
                           m.key, ABSOLUTE_SECS_RACE, m.placed().len(), m.total, m.reports_line(), m.unplaced_line());
             }
             if !(graced || idle || capped || absolute) && m.by_majority() {
@@ -1020,14 +1033,6 @@ impl Referee {
                                ({} of {} active reported: {})",
                               m.key, m.reports.keys().filter(|u| !m.retired.contains(u)).count(), m.active(), m.reports_line());
                 }
-                // the old race's deadline from the first listing passed, and still nobody placed: a race whose
-                // players' games time out before a verdict (any size: half of the devices or more quiet)
-                if !m.unplaced_logged && m.placed().is_empty() && m.first_moved_at.is_some_and(|t| mono - t >= FINAL_SECS_RACE) {
-                    m.unplaced_logged = true;
-                    eprintln!("referee: match {}: {FINAL_SECS_RACE} s since the first listing and a majority placed nobody \
-                               ({} of {} active reported: {})",
-                              m.key, m.reports.keys().filter(|u| !m.retired.contains(u)).count(), m.active(), m.reports_line());
-                }
             }
             if graced || idle || capped || absolute {
                 m.final_ = true;
@@ -1040,8 +1045,19 @@ impl Referee {
 }
 
 #[cfg(test)]
+#[path = "referee_shadow_tests.rs"]
+mod shadow_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A referee that closes races by majority placing, with no early seconds (each test that wants them sets them).
+    fn majority(lobby: &str) -> Referee {
+        let mut r = Referee::new(lobby);
+        r.mode = Mode::Majority;
+        r
+    }
 
     fn request(total: i64, map: &[(i64, i64)]) -> Fields {
         Fields::new()
@@ -1071,7 +1087,7 @@ mod tests {
 
     #[test]
     fn final_only_after_every_player_reported() {
-        let mut r = Referee::new("lobby-a");
+        let mut r = majority("lobby-a");
         let id = open(&mut r);
         // the faster device lists everyone first: still open, and one of two is no majority yet
         let v = r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[1, 0]), &[], 1, 1.0).unwrap();
@@ -1105,7 +1121,7 @@ mod tests {
     /// The last opened match's course while it is played; a final one's never.
     #[test]
     fn the_course_is_the_open_matchs() {
-        let mut r = Referee::new("lobby-a");
+        let mut r = majority("lobby-a");
         assert_eq!(r.course(), None);
         let mut ids = Vec::new();
         for (t, key) in [(0.0, "11_a"), (5.0, "22_b")] {
@@ -1125,7 +1141,7 @@ mod tests {
 
     #[test]
     fn grace_finalizes_when_a_reporter_is_gone() {
-        let mut r = Referee::new("lobby-a");
+        let mut r = majority("lobby-a");
         let id = open(&mut r);
         r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[1, 0]), &[], 1, 100.0).unwrap();
         assert!(r.tick(2, 105.0).is_empty());
@@ -1137,7 +1153,7 @@ mod tests {
 
     #[test]
     fn a_leaver_is_retired_and_placed_last() {
-        let mut r = Referee::new("lobby-a");
+        let mut r = majority("lobby-a");
         let id = open(&mut r);
         // player index 1 (ussid 2) leaves mid-race; ussid 1 finished first
         let v = r.retire(2, 1, 1.0);
@@ -1152,7 +1168,7 @@ mod tests {
     /// unlisted slot last.
     #[test]
     fn a_seat_counted_but_not_mapped_is_not_waited_for() {
-        let mut r = Referee::new("lobby-a");
+        let mut r = majority("lobby-a");
         let map = [(0, 3), (1, 6), (3, 9), (5, 10), (6, 11), (7, 12)];
         let req = request(7, &map).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/3/Request/k", &req, &[3, 6, 9, 10, 11, 12], 0, 0.0).unwrap().doc.name;
@@ -1172,7 +1188,7 @@ mod tests {
     #[test]
     fn a_split_screen_seat_has_two_indices() {
         let map = [(0, 1), (1, 2), (2, 2)];
-        let mut r = Referee::new("lobby-a");
+        let mut r = majority("lobby-a");
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &request(3, &map), &[1, 2], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
         // index 1 still racing: not complete, even though both seats reported
@@ -1183,7 +1199,7 @@ mod tests {
         assert_eq!(status(&v), 1);
         assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[2, 0, 1]));
 
-        let mut r = Referee::new("lobby-a");
+        let mut r = majority("lobby-a");
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &request(3, &map), &[1, 2], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
         r.retire(2, 1, 1.0);
@@ -1194,7 +1210,7 @@ mod tests {
 
     #[test]
     fn result_ids_differ_per_lobby() {
-        let (mut a, mut b) = (Referee::new("a"), Referee::new("b"));
+        let (mut a, mut b) = (majority("a"), majority("b"));
         let f = request(2, &[(0, 1), (1, 2)]);
         let na = a.on_write("docs/@@RefereeRequest/1/Request/k", &f, &[], 0, 0.0).unwrap().doc.name;
         let nb = b.on_write("docs/@@RefereeRequest/1/Request/k", &f, &[], 0, 0.0).unwrap().doc.name;
@@ -1204,7 +1220,7 @@ mod tests {
     #[test]
     fn game_180_final_results_count_user_sessions() {
         for on in [false, true] {
-            let mut r = Referee::new("lobby-a");
+            let mut r = majority("lobby-a");
             r.session_count = on;
             let id = open(&mut r);
             r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[1, 0]), &[], 1, 1.0).unwrap();
@@ -1221,7 +1237,7 @@ mod tests {
         for (u, user) in [(10, "ua"), (20, "ub"), (30, "uc")] {
             store.note_member(u, user);
         }
-        let mut r = Referee::new("lobby-r");
+        let mut r = majority("lobby-r");
         r.rated = rated;
         r.store = Some(store.clone());
         let req = request(3, &[(0, 10), (1, 20), (2, 30)]).with("mode", Value::str(mode)).with("rating_enabled", Value::Bool(rating_enabled));
@@ -1286,7 +1302,7 @@ mod tests {
         for (i, u) in &map {
             store.note_member(*u as u32, &format!("u{i}"));
         }
-        let mut r = Referee::new("lobby-t");
+        let mut r = majority("lobby-t");
         r.rated = true;
         r.store = Some(store.clone());
         let req = request(n, &map).with("mode", Value::str("normal")).with("rating_enabled", Value::Bool(true));
@@ -1320,7 +1336,7 @@ mod tests {
     #[test]
     fn an_index_past_the_player_count_counts() {
         let map: Vec<(i64, i64)> = [0, 1, 2, 4, 5, 6].iter().map(|&i| (i, (i + 1) * 10)).collect();
-        let mut r = Referee::new("lobby-g");
+        let mut r = majority("lobby-g");
         let req = request(6, &map).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/10/Request/k", &req, &[], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
@@ -1333,7 +1349,7 @@ mod tests {
         assert_eq!(status(&v), 1, "complete without the deadline");
         assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[2, 6, 0, 1, 5, 4, 3]), "the hole 3 last");
         // indices the request does not name: listed where reported (3, a hole: the games skip it; 7), never waited for
-        let mut r = Referee::new("lobby-g");
+        let mut r = majority("lobby-g");
         let id = r.on_write("docs/@@RefereeRequest/10/Request/k", &req, &[], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
         // four of six devices list them (a majority places them); the race's deadline ends it
@@ -1348,7 +1364,7 @@ mod tests {
     /// An open referee of `n` players (ussid 10, 20, ... at index 0, 1, ...) and its result id.
     fn open_n(n: i64) -> (Referee, String) {
         let map: Vec<(i64, i64)> = (0..n).map(|i| (i, (i + 1) * 10)).collect();
-        let mut r = Referee::new("lobby-p");
+        let mut r = majority("lobby-p");
         let req = request(n, &map).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/10/Request/k", &req, &[], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
@@ -1459,7 +1475,7 @@ mod tests {
         for (i, u) in &map {
             store.note_member(*u as u32, &format!("racer{i}"));
         }
-        let mut r = Referee::new("lobby-8a153a60");
+        let mut r = majority("lobby-8a153a60");
         r.rated = true;
         r.store = Some(store.clone());
         let req = request(14, &map).with("mode", Value::str("normal")).with("rating_enabled", Value::Bool(true));
@@ -1513,7 +1529,7 @@ mod tests {
         // after the last move
         for (mode, deadline) in [("normal", 330.0 + FINAL_SECS_RACE), ("survival", 330.0 + IDLE_SECS_OTHER),
                                  ("battle", 330.0 + IDLE_SECS_OTHER)] {
-            let mut r = Referee::new("lobby-i");
+            let mut r = majority("lobby-i");
             let req = request(3, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str(mode));
             let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
             let id = id.rsplit('/').next().unwrap().to_owned();
@@ -1533,7 +1549,7 @@ mod tests {
     /// The line of a result published final: counts only, and whether the lists were complete or a deadline ended it.
     #[test]
     fn a_final_result_is_logged_with_its_counts() {
-        let mut r = Referee::new("lobby-l");
+        let mut r = majority("lobby-l");
         // three entries sent, one of them no member of the lobby (dropped)
         let req = request(2, &[(0, 1), (1, 2), (2, 99)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
@@ -1545,7 +1561,7 @@ mod tests {
         assert_eq!(m.final_line(), "referee: match k: final (normal), 24 listed, total_player_count 2, mapped 2 of 3 sent, \
                                     2 reporter(s), 0 retired, full list");
         // a short list ended by the race's deadline: every index below the count listed
-        let mut r = Referee::new("lobby-l2");
+        let mut r = majority("lobby-l2");
         let req = request(24, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k2", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
@@ -1570,7 +1586,7 @@ mod tests {
     /// moved index, a second index, or one writer's word for another racer.
     #[test]
     fn a_racer_mapped_by_a_later_request_is_listed() {
-        let mut r = Referee::new("lobby-m");
+        let mut r = majority("lobby-m");
         let first = request(4, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &first, &[1, 2, 3, 4], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
@@ -1608,7 +1624,7 @@ mod tests {
     #[test]
     fn a_later_seat_claimed_twice_is_unseated() {
         for second in ["own", "vouched"] {
-            let mut r = Referee::new("lobby-c");
+            let mut r = majority("lobby-c");
             let first = request(3, &[(0, 1)]).with("mode", Value::str("normal"));
             r.on_write("docs/@@RefereeRequest/1/Request/k", &first, &[1, 2, 3], 0, 0.0).unwrap();
             let later = |r: &mut Referee, writer: u32, map: &[(i64, i64)]| {
@@ -1634,7 +1650,7 @@ mod tests {
     /// names it, without a seat (no rating, no vote), and is never waited for.
     #[test]
     fn an_unmapped_reported_racer_is_listed() {
-        let mut r = Referee::new("lobby-u2");
+        let mut r = majority("lobby-u2");
         let req = request(5, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
@@ -1653,7 +1669,7 @@ mod tests {
         let members: Vec<u32> = (1..=11).collect();
         let map: Vec<(i64, i64)> = (0..11).map(|i| (i, i + 1)).collect();
         for public in [true, false] {
-            let mut r = Referee::new("lobby-p");
+            let mut r = majority("lobby-p");
             r.rated = public;
             let req = request(24, &map[..4]).with("mode", Value::str("normal"));
             let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &members, 0, 0.0).unwrap().doc.name;
@@ -1666,7 +1682,7 @@ mod tests {
             assert_eq!(v[0].doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[2, 0, 1, 3]), "public {public}");
         }
         // a room of 3 humans: final once they are listed, the CPUs reported in vote order, the rest by index
-        let mut r = Referee::new("room-3");
+        let mut r = majority("room-3");
         let req = request(24, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
         let id = id.rsplit('/').next().unwrap().to_owned();
@@ -1685,7 +1701,7 @@ mod tests {
     #[test]
     fn a_public_race_waits_only_on_its_seats() {
         for (mode, total, members, seats) in [("normal", 24, 4u32, 3i64), ("normal", 12, 12, 12), ("battle", 24, 2, 2)] {
-            let mut r = Referee::new("lobby-f");
+            let mut r = majority("lobby-f");
             r.rated = true;
             let map: Vec<(i64, i64)> = (0..seats).map(|i| (i, i + 1)).collect();
             let members: Vec<u32> = (1..=members).collect();
@@ -1709,7 +1725,7 @@ mod tests {
     #[test]
     fn a_race_waits_for_every_racer_that_wrote_the_request() {
         for full in [true, false] {
-            let mut r = Referee::new("lobby-w");
+            let mut r = majority("lobby-w");
             r.rated = true;
             let members: Vec<u32> = (1..=12).collect();   // 12 is in the lobby, not racing
             let req = request(24, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
@@ -1744,7 +1760,7 @@ mod tests {
     /// A member seated at the race's start whose own request comes within seconds of the first is one of the race.
     #[test]
     fn a_racer_seated_at_the_start_joins_the_roster() {
-        let mut r = Referee::new("lobby-s");
+        let mut r = majority("lobby-s");
         r.rated = true;
         let req = request(24, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
@@ -1783,7 +1799,7 @@ mod tests {
         for (i, u) in &map {
             store.note_member(*u as u32, &format!("u{i}"));
         }
-        let mut r = Referee::new("lobby-x");
+        let mut r = majority("lobby-x");
         r.rated = true;
         r.store = Some(store.clone());
         let req = request(n, &map).with("mode", Value::str("normal")).with("rating_enabled", Value::Bool(true));
@@ -1888,7 +1904,7 @@ mod tests {
     /// race's first [`EARLY_SECS`], and the others' requests make them players meanwhile.
     #[test]
     fn a_first_writer_alone_places_nobody_in_the_early_seconds() {
-        let mut r = Referee::new("lobby-e");
+        let mut r = majority("lobby-e");
         r.early_secs = EARLY_SECS;
         let req = |map: &[(i64, i64)]| request(3, map).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req(&[(0, 1)]), &[1, 2, 3], 0, 0.0).unwrap().doc.name;
@@ -1905,7 +1921,7 @@ mod tests {
     /// [`Mode::Shadow`] (the server's default) closes races as before; [`Mode::parse`] reads the setting.
     #[test]
     fn shadow_mode_closes_races_as_before() {
-        let mut r = Referee::new("lobby-s");
+        let mut r = majority("lobby-s");
         r.mode = Mode::Shadow;
         let req = request(2, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
@@ -1917,6 +1933,23 @@ mod tests {
         assert_eq!(Mode::parse(Some("majority")), Mode::Majority);
         assert_eq!(Mode::parse(Some(" old ")), Mode::Old);
         assert_eq!(Mode::parse(Some("enforce")), Mode::Shadow);
+    }
+
+    /// Shadow (the default) counts the races majority placing would leave unplaced: the line comes at the old
+    /// deadline from the first listing, the same tick that closes the race as before.
+    #[test]
+    fn shadow_logs_a_race_a_majority_placed_nobody_in() {
+        let mut r = Referee::new("lobby-q");
+        assert_eq!((r.mode, r.early_secs), (Mode::Shadow, 0.0));
+        let req = request(3, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
+        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
+        let id = id.rsplit('/').next().unwrap().to_owned();
+        put(&mut r, &id, 1, &[2], 1.0).unwrap();
+        assert!(r.tick(60, 60.9).is_empty());
+        let v = r.tick(61, 61.0);
+        assert_eq!((status(&v[0]), result(&v[0])), (1, tail(&[2])), "closed as before: one device's list");
+        let m = r.matches.values().next().unwrap();
+        assert!(m.unplaced_logged && m.placed_by_majority().is_empty());
     }
 
     /// Kept: three honest devices of four list everyone and the fourth stays quiet: final after the grace. And when
@@ -1966,7 +1999,7 @@ mod tests {
     #[test]
     fn battle_and_knockout_keep_every_reports_order() {
         for mode in ["battle", "survival"] {
-            let mut r = Referee::new("lobby-b");
+            let mut r = majority("lobby-b");
             let req = request(3, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str(mode));
             let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
             let id = id.rsplit('/').next().unwrap().to_owned();
@@ -1979,7 +2012,7 @@ mod tests {
     #[test]
     fn unknown_players_keep_their_rating() {
         let store = Arc::new(Store::memory());
-        let mut r = Referee::new("lobby-u");
+        let mut r = majority("lobby-u");
         r.rated = true;
         r.store = Some(store.clone());
         store.note_member(1, "known");
