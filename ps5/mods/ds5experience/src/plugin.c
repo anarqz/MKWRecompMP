@@ -25,7 +25,8 @@
 #include "triggers.h"
 
 static const MkwPluginApi *g_api;
-static volatile int g_set[DS5_SET_COUNT] = {1, 1, 1, 1, 1, 1};   // the defaults: everything on, on a DualSense
+// the defaults, on a DualSense: everything on but r2_accel, which changes the game's own buttons: the player turns it on
+static volatile int g_set[DS5_SET_COUNT] = {1, 1, 0, 1, 1, 1};
 static volatile int g_detected, g_accel, g_stop;
 static pthread_t g_worker;
 static int g_worker_started;

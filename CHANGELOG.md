@@ -7,7 +7,7 @@ What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP
 A release for the PS5. Not required: servers keep `min_mod_version = "2.1.4"`.
 
 - **PS5: DS5Experience, the DualSense's own features** (`ps5/mods/ds5experience`, from the mkwmp-ps5 project). A second mod built into the title, with a tab of its own in the overlay, **DualSense 5**, and a switch for each effect, kept per player. Player 1's controller only.
-  - R2 resists while accelerating (`scePadSetTriggerEffect`, FEEDBACK 2 of 8), and R2 accelerates and L2 brakes.
+  - R2 resists while accelerating (`scePadSetTriggerEffect`, FEEDBACK 2 of 8). "Accelerate with R2, brake with L2" is off until the player turns it on, as it changes the game's own buttons.
   - Item boxes and items are heard from the controller's speaker instead of the TV. When the speaker can't be opened, they stay on the TV.
   - Not made yet: rumble on hits and off the track (its row is greyed out), a harder R2 off the track, and letting go of R2 in menus. They need the game's state.
 - **PS5 runtime: what a mod needs for that.** The plugin API's `input_filter` (version 4) is filled, and there is a new extension `audio` (`runtime/plugin/mkw_audio.h`): a plugin names sounds, and their voices are copied or moved to it (`runtime/audio/audio_route.c`).

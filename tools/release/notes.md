@@ -3,7 +3,7 @@
 **PS5**
 
 - **DualSense Experience.** With a DualSense, R2 pushes back as you accelerate, and item boxes and items are heard from the controller's speaker.
-- **R2 accelerates and L2 brakes**, so you can feel the trigger. L1 still uses items and R1 still hops and drifts. To go back to the game's own buttons, turn off "Accelerate with R2, brake with L2".
+- **Your buttons stay as they are.** To accelerate with R2 and brake with L2, turn on "Accelerate with R2, brake with L2". L1 still uses items and R1 still hops and drifts.
 - **Turn each effect on or off** in the new tab **DualSense 5** of the in-game menu. For now it works for player 1's controller. Rumble on hits comes later.
 
 **Updating**

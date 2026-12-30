@@ -15,7 +15,8 @@ With a DualSense (or a DualSense Edge) in player 1's hands, the page turns these
 | `speaker_itembox` | (c) item boxes, anyone's, from the controller's speaker | done; the speaker opens on a console, which sounds reach it and how loud is not checked by ear |
 | `speaker_items` | (d) items' sounds from the controller's speaker | as above |
 
-Without a DualSense the page only says to connect one. Everything is on by default.
+Without a DualSense the page only says to connect one. Everything is on by default but `r2_accel`, as it changes the
+game's own buttons (L2 uses items there).
 
 The speaker's sounds are picked by name: the runtime's `audio` extension (`port/runtime/plugin/mkw_audio.h`) knows
 which sound each of the game's voices plays, and the mod asks for two routes in `src/speaker_ps5.c`:
