@@ -1,3 +1,17 @@
+**MKWRecompMP 2.1.9**: the PS5 version uses the DualSense's triggers and speaker.
+
+**PS5**
+
+- **DualSense Experience.** With a DualSense, R2 pushes back as you accelerate, and item boxes and items are heard from the controller's speaker.
+- **R2 accelerates and L2 brakes**, so you can feel the trigger. L1 still uses items and R1 still hops and drifts. To go back to the game's own buttons, turn off "Accelerate with R2, brake with L2".
+- **Turn each effect on or off** in the new tab **DualSense 5** of the in-game menu. For now it works for player 1's controller. Rumble on hits comes later.
+
+**Updating**
+
+- **Not required.** 2.1.4 to 2.1.8 keep playing online, in the same lobbies. On Windows and Linux nothing changes in the game.
+- **PS5 players**: make the game again with the new `MKWRecompMP-PS5-Setup` from this release. Press **Skip** on the game step: your game file stays as it is.
+
+---
 **MKWRecompMP 2.1.8**: the PS5 version starts on firmware 14.00.
 
 **PS5**
