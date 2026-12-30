@@ -49,3 +49,30 @@ Later:
 | Upstream | Why |
 |---|---|
 | 9333e451 (#1410) | No serial head in the replay's chunks with 12 or more processors. To be measured on the console as a setting (`MKWMP_REPLAY_PAR_HEAD=0` with `MKWMP_AB`) before it becomes the default; its pass-hazard half needs code the port has not |
+
+### Batch 2: the ASTC decoder (30/12/2026)
+
+Taken:
+
+| Upstream | What | Where |
+|---|---|---|
+| 276b7515 (#1428) | The 8x8 footprint (94 % of the game's ASTC texels) gets a decoder pipeline of its own, with the footprint as a specialization constant so that the driver folds the divisions by it (`pipe8`; any other footprint, or a failed `pipe8`, takes `pipe`). A block's colour quantization comes from a table (`TAB_CQ`, 9 x 112 bytes after the unquantization rows) instead of a search of up to 21 levels. Upstream: 75.5 -> 64.5 us of GPU time per M texel on an RTX 3080 Ti, bit-exact over 14 footprints. `vk_astc_release` destroys `pipe8` | `gfx/vk/tex/vk_astc.c`, `shaders/texture/astc_decode.comp` |
+| 276b7515 | `tools/shaders/embed_spv.py`, which the headers named but this tree lacked, as upstream has it after the commit: the source named with / and hashed as LF, so a header made in a Windows checkout says the same | `tools/shaders/embed_spv.py` |
+| 276b7515 | `runtime/gfx/vk/spv/astc_decode_spv.h` made again with it in WSL's Ubuntu 24.04, with the glslc that `ps5/build/build.sh` installs (shaderc 2023.8): `uv run tools/shaders/embed_spv.py runtime/shaders/texture/astc_decode.comp` gives the same bytes again. spirv-val passes; the two constants are SpecId 0 and 1 | `gfx/vk/spv/astc_decode_spv.h` |
+
+The test came along as `tests/runtime/test_vk_astc.py`: the table against the specification's search, where the shader
+reads it, the release of every object once, and the header against its shader's hash.
+
+Left out:
+
+| Upstream | Why |
+|---|---|
+| 276b7515: `dec_img8`, the release of the direct store's pipelines and layouts | The port has no direct store (`dec_img`, `IMAGE_OUT`): its decoder writes a buffer, and its BC1/BC7 encoders and the texpre write-back are untouched |
+| 276b7515: the BC7 copy's extent and scratch allocator parts of the test | Unchanged code here, and not this commit's |
+| 276b7515: nine other headers made again (framegen, HDR, temporal) | Upstream's words did not change; the port's framegen headers are other shaders. 8 of the port's 14 headers carry a source hash that matches neither the LF nor the CRLF source (`bc7_encode`, `fg_*`, `hdr_*`, `solid`), so upstream's `test_embed_spv.py` would fail here; and the WSL glslc gives other (equivalent) words than whatever made them, so remaking them would change shaders nobody asked to change |
+
+Later:
+
+| Upstream | Why |
+|---|---|
+| `test_embed_spv.py` | Once the 8 headers above are made again from their sources and checked on the console |

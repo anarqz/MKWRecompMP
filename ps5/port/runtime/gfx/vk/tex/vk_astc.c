@@ -87,7 +87,10 @@ static const uint8_t cunq_data[] = {
 static const uint16_t cunq_off[16] = {0,6,14,24,36,52,72,96,128,168,216,280,360,456,584,744};
 _Static_assert(sizeof wunq_data == 142 && sizeof cunq_data == 936, "unquantization table size");
 
-enum { TAB_BYTES = 28 * 4, TAB_WUNQ = TAB_BYTES, TAB_CUNQ = TAB_BYTES + 144, TAB_SIZE = TAB_CUNQ + 936 };
+// (MKWMP, mkw-recomp 276b7515) TAB_CQ: the colour quantization of a block by its colour values (2..18, even) and the
+// bits left for them, which the shader searched for in every block; TAB_CQ and CQ_BITS are astc_decode.comp's too
+enum { TAB_BYTES = 28 * 4, TAB_WUNQ = TAB_BYTES, TAB_CUNQ = TAB_BYTES + 144, TAB_CQ = TAB_CUNQ + 936, CQ_BITS = 112,
+       TAB_SIZE = TAB_CQ + 9 * CQ_BITS };
 
 typedef struct {
     uint32_t in_base, out_base, width, height, bw, bh, bx, bslice, srgb;
@@ -100,7 +103,7 @@ static struct {
     int failed;                   // pipeline creation failed on dev: gpu falls back to cpu
     VkDescriptorSetLayout dsl;
     VkPipelineLayout layout;
-    VkPipeline pipe;
+    VkPipeline pipe, pipe8;       // pipe8: for the 8x8 footprint only (94 % of the game's ASTC texels); NULL: pipe
     VkPipeline enc;               // bc7_encode.comp, same layout (bindings 0 and 1); NULL: no BC7 re-encoding
     VkPipeline enc1;              // bc1_encode.comp, same layout; NULL: no BC1
     int bc7;                      // vk_astc_bc7's answer on dev; -1 not decided
@@ -242,6 +245,13 @@ void vk_astc_time_summary(void) {
     plat_mutex_unlock(&t_lock);
 }
 
+// Bits of count values at quantization level q (0..20: QUANT_2..QUANT_256), as astc_decode.comp ise_bitcount
+static int ise_bits(int count, int q) {
+    int g = q < 2 ? 0 : (q - 2) / 3, r = q < 2 ? -1 : (q - 2) % 3;
+    int bits = q < 2 ? !q : r == 0 ? g + 2 : r == 1 ? g : g + 1;
+    return count * bits + (q == 1 || r == 2 ? (8 * count + 4) / 5 : 0) + (r == 1 ? (7 * count + 2) / 3 : 0);
+}
+
 static void fill_tables(uint8_t *p) {
     uint32_t off[28];
     for (int i = 0; i < 12; i++) off[i] = TAB_WUNQ + wunq_off[i];
@@ -250,6 +260,12 @@ static void fill_tables(uint8_t *p) {
     memcpy(p, off, sizeof off);
     memcpy(p + TAB_WUNQ, wunq_data, sizeof wunq_data);
     memcpy(p + TAB_CUNQ, cunq_data, sizeof cunq_data);
+    for (int n = 2; n <= 18; n += 2)   // the finest level whose values fit the bits left; 255: none
+        for (int bits = 0; bits < CQ_BITS; bits++) {
+            int q = 20;
+            while (q >= 0 && ise_bits(n, q) > bits) q--;
+            p[TAB_CQ + (n / 2 - 1) * CQ_BITS + bits] = (uint8_t)(q < 0 ? 255 : q);
+        }
 }
 
 // Objects of the current device; under g_lock (exclusive).
@@ -286,6 +302,15 @@ static int create_pipeline(VkCtx *c) {
                                                 .stage = VK_SHADER_STAGE_COMPUTE_BIT, .module = m, .pName = "main"},
                                       .layout = G.layout};
     VkResult r = vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, &G.pipe);
+    // The footprint as a constant, so that the driver folds the divisions by it (upstream: 75 -> 65 us per M texel on an
+    // RTX 3080 Ti); a failure leaves pipe for 8x8 too
+    static const int32_t eight[2] = {8, 8};
+    static const VkSpecializationMapEntry sme[2] = {{0, 0, 4}, {1, 4, 4}};
+    static const VkSpecializationInfo si8 = {2, sme, sizeof eight, eight};
+    ci.stage.pSpecializationInfo = &si8;
+    if (r != VK_SUCCESS || vkCreateComputePipelines(c->device, VK_NULL_HANDLE, 1, &ci, NULL, &G.pipe8) != VK_SUCCESS)
+        G.pipe8 = VK_NULL_HANDLE;
+    ci.stage.pSpecializationInfo = NULL;
     vkDestroyShaderModule(c->device, m, NULL);
     if (r != VK_SUCCESS) return 0;
     VkBufferCreateInfo bi = {.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, .size = TAB_SIZE,
@@ -521,7 +546,8 @@ static int astc_record(VkCommandBuffer cb, VkBuffer src, const VkAstcRegion *rg,
     VkCtx *c = vk_ctx();
     if (!c || !vk_astc_gpu() || bw < 4 || bh < 4 || bw > 12 || bh > 12) return 0;
     plat_mutex_lock_shared(&g_lock);
-    VkPipeline pipe = G.dev == c->device ? G.pipe : VK_NULL_HANDLE;
+    const int is8 = bw == 8 && bh == 8;
+    VkPipeline pipe = G.dev != c->device ? VK_NULL_HANDLE : is8 && G.pipe8 ? G.pipe8 : G.pipe;
     plat_mutex_unlock_shared(&g_lock);
     if (!pipe) return 0;
     // bc7: 1 the image is BC7, 2 BC1 (TexVkFormat.astc_bc7). MKWMP_ASTC=check reads back the RGBA8 the decoder wrote,
@@ -748,6 +774,7 @@ void vk_astc_release(void) {
     plat_mutex_lock(&g_lock);
     if (c && G.dev == c->device) {
         if (G.pipe) vkDestroyPipeline(c->device, G.pipe, NULL);
+        if (G.pipe8) vkDestroyPipeline(c->device, G.pipe8, NULL);
         if (G.enc) vkDestroyPipeline(c->device, G.enc, NULL);
         if (G.enc1) vkDestroyPipeline(c->device, G.enc1, NULL);
         if (G.layout) vkDestroyPipelineLayout(c->device, G.layout, NULL);

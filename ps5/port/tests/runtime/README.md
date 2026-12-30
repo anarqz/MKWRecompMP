@@ -45,6 +45,7 @@ Pieces of `runtime/` built alone: audio, controllers, memory caps, settings and 
 | `test_vk_exec_cb_scratch.py` | (mkw-recomp 0.1.29) The draws' transient buffers require coherent memory (`gfx/vk/exec/vk_exec_cb.c` `scratch`) |
 | `test_glyphs.py` | (mkw-recomp 0.1.29) The button icon sheet is drawn off the render path (`ui/glyphs/glyphs.c`): a change starts a thread, the old icons stay until its picture is whole, the upload only copies it |
 | `test_dispatch_uncalled.py` | (mkw-recomp 0.1.29) The patch page's hooks a test run never called (`cpu/dispatch.c` `rt_host_uncalled`) |
+| `test_vk_astc.py` | (mkw-recomp 0.1.29) The ASTC decoder (`gfx/vk/tex/vk_astc.c`): the colour quantization table is the specification's search it replaces, where the shader reads it; the release destroys every pipeline once, the 8x8 one's too; the SPIR-V header is its shader's |
 | `test_seqwatch_objects.py` | (mkw-recomp 0.1.29) `MKWMP_FN_WATCH` names every object past the function's line limit (`core/diag/seqwatch.c` `fn_new_object`) |
 
 C sources the tests here build with the compiler at hand and run:
