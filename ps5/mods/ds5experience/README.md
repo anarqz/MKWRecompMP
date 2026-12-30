@@ -14,7 +14,7 @@ With a DualSense (or a DualSense Edge) in player 1's hands, the page turns these
 | `rumble` | (b) harder rumble on a hit or off the track | next: needs the game's state |
 | `speaker_itembox` | (c) item boxes, anyone's, from the controller's speaker | done; the speaker opens on a console, which sounds reach it and how loud is not checked by ear |
 | `speaker_items` | (d) items' sounds from the controller's speaker | as above |
-| `speaker_all` | Every sound of the game from the controller's speaker instead of the TV: music, voices and effects, (c) and (d) included (their rows show on and greyed out while it is on, their own values kept) | as above; off by default |
+| `speaker_all` | Every named sound of the game from the controller's speaker instead of the TV: music, voices and effects, (c) and (d) included, mono and dry (taken per voice, before the game's echoes and limiters), at half level with a soft limiter (`SPK_ALL_GAIN`, `spk_soft`) (their rows show on and greyed out while it is on, their own values kept) | as above; off by default |
 
 Without a DualSense the page only says to connect one. Everything is on by default but `r2_accel`, as it changes the
 game's own buttons (L2 uses items there), and `speaker_all`, as it takes the whole sound off the TV.

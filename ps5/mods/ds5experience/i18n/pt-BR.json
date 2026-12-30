@@ -13,7 +13,7 @@
   "row.rumble": "Vibração em batidas e fora da pista",
   "row.rumble.desc": "O controle vibra mais forte quando você é atingido ou sai da pista.",
   "row.speaker_all": "Todos os sons no alto-falante do controle",
-  "row.speaker_all.desc": "Toca o jogo inteiro pelo controle em vez da TV: música, vozes e efeitos. Caixas de item e itens estão incluídos.",
+  "row.speaker_all.desc": "Toca a música, as vozes e os efeitos do jogo pelo controle em vez da TV, em mono e sem os ecos. Caixas de item e itens estão incluídos.",
   "included": "Incluído em todos os sons.",
   "row.speaker_itembox": "Caixas de item no alto-falante do controle",
   "row.speaker_itembox.desc": "Ouça cada caixa de item sendo pega, sua ou de qualquer piloto, saindo do controle.",

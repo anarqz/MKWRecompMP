@@ -145,6 +145,7 @@ static void *speaker_thread(void *arg) {
             for (int n; (n = g_audio->route_read(g_route[r], in, 1024)) > 0;) spk_fifo_push(&fifo[r], in, n);
             spk_fifo_take(&fifo[r], mix, SPK_GRAIN);
         }
+        if (mode[ROUTE_ALL] != MKW_AUDIO_ROUTE_OFF) spk_soften(mix, SPK_GRAIN, SPK_ALL_GAIN);   // the whole game: headroom
         if (spk.stereo) {
             int16_t mono[SPK_GRAIN];
             spk_to_s16(mix, mono, SPK_GRAIN, 1.0f);

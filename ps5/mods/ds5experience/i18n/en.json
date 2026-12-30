@@ -13,7 +13,7 @@
   "row.rumble": "Rumble on hits and off the track",
   "row.rumble.desc": "The controller shakes harder when you are hit or drive off the track.",
   "row.speaker_all": "All sounds on the controller speaker",
-  "row.speaker_all.desc": "Plays the whole game from the controller instead of the TV: music, voices and effects. Item boxes and items are included.",
+  "row.speaker_all.desc": "Plays the game's music, voices and effects from the controller instead of the TV, in mono and without the echoes. Item boxes and items are included.",
   "included": "Included in all sounds.",
   "row.speaker_itembox": "Item boxes on the controller speaker",
   "row.speaker_itembox.desc": "Hear every item box being picked up, yours or any racer's, from the controller.",

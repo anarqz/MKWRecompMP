@@ -65,6 +65,16 @@ int main(void) {
     CHECK(spk_route_on(1, 0, 1) && !spk_route_on(1, 0, 0));
     CHECK(spk_route_on(1, 1, 0) && spk_route_on(1, 1, 1));
     CHECK(!spk_route_on(0, 1, 1) && !spk_route_on(0, 0, 1));
+
+    // all sounds: the limiter leaves the knee and below alone, bends what is past it, never reaches full scale, keeps
+    // the sign, is continuous at the knee and silent on NaN
+    CHECK(spk_soft(0.5f) == 0.5f && spk_soft(-0.75f) == -0.75f);
+    CHECK(spk_soft(1.0f) > 0.75f && spk_soft(1.0f) < 1.0f && spk_soft(100.0f) < 1.0f && spk_soft(-100.0f) > -1.0f);
+    CHECK(spk_soft(0.7501f) - 0.75f < 0.001f && spk_soft(2.0f) > spk_soft(1.0f));
+    CHECK(spk_soft(__builtin_nanf("")) == 0.0f);
+    float hot[2] = {4.0f, -0.2f};
+    spk_soften(hot, 2, SPK_ALL_GAIN);
+    CHECK(hot[0] < 1.0f && hot[0] > 0.75f && hot[1] == -0.1f);
     printf("speaker_mix: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

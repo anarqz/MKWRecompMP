@@ -13,7 +13,7 @@
   "row.rumble": "Vibración en los golpes y fuera de la pista",
   "row.rumble.desc": "El mando vibra con más fuerza cuando te golpean o te sales de la pista.",
   "row.speaker_all": "Todos los sonidos en el altavoz del mando",
-  "row.speaker_all.desc": "Reproduce todo el juego desde el mando en lugar de la tele: música, voces y efectos. Las cajas de objetos y los objetos están incluidos.",
+  "row.speaker_all.desc": "Reproduce la música, las voces y los efectos del juego desde el mando en lugar del televisor, en mono y sin los ecos. Las cajas de objetos y los objetos están incluidos.",
   "included": "Incluido en todos los sonidos.",
   "row.speaker_itembox": "Cajas de objetos en el altavoz del mando",
   "row.speaker_itembox.desc": "Escucha cada caja de objetos recogida, tuya o de cualquier piloto, desde el mando.",

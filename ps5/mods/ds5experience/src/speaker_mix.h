@@ -57,3 +57,21 @@ static inline void spk_to_s16(const float *x, int16_t *out, int n, float gain) {
         out[i] = (int16_t)(v > 32767.0f ? 32767 : v < -32768.0f ? -32768 : v != v ? 0 : (int)v);
     }
 }
+
+// "All sounds": the whole game summed mono, taken per voice before the game's own limiters and with each voice's sends
+// in its level, runs far hotter than the item sounds alone. SPK_ALL_GAIN gives it headroom and spk_soft bends what
+// still goes past SPK_KNEE towards full scale instead of clipping it: x up to the knee as it is, beyond it
+// knee + (1 - knee) * e / (1 + e), e how far past the knee in (1 - knee) steps; never above 1, continuous at the knee.
+#define SPK_ALL_GAIN 0.5f
+#define SPK_KNEE 0.75f
+static inline float spk_soft(float x) {
+    if (x != x) return 0.0f;
+    float a = x < 0 ? -x : x;
+    if (a <= SPK_KNEE) return x;
+    float e = (a - SPK_KNEE) / (1.0f - SPK_KNEE);
+    float y = SPK_KNEE + (1.0f - SPK_KNEE) * (e / (1.0f + e));
+    return x < 0 ? -y : y;
+}
+static inline void spk_soften(float *x, int n, float gain) {
+    for (int i = 0; i < n; i++) x[i] = spk_soft(x[i] * gain);
+}
