@@ -117,18 +117,21 @@ pub const ROSTER_GRACE_SECS: f64 = 5.0;
 const MAX_PLAYERS: i64 = 24;
 /// The most players (and race-player indices) one match takes.
 const MAX_RACE_PLAYERS: usize = MAX_PLAYERS as usize;
-/// The most matches a lobby keeps open at once: a bound on memory, far above play. A tour opens all its sections at
-/// once; one left before its end (players back to the menu) leaves the sections nobody played open, and a lobby cap of
-/// 8 then refused most of the next tour's (live 2026-12-30, rooms 0b1f5d24 and 4728d678: 0x606314c9, the start
-/// waiter's 36 s, on every device at once). A newer tour closes them ([`Referee::supersede`]); the caps
-/// ([`Referee::make_room`]) are the backstop, and the one a member meets is [`MAX_OPEN_PER_WRITER`].
-const MAX_OPEN_MATCHES: usize = 64;
+/// The most matches a lobby keeps open at once: a bound on memory, above what every seat at its own cap fills. A tour
+/// opens all its sections at once; one left before its end (players back to the menu) leaves the sections nobody
+/// played open, and a lobby cap of 8 then refused most of the next tour's (live 2026-12-30, rooms 0b1f5d24 and
+/// 4728d678: 0x606314c9, the start waiter's 36 s, on every device at once). A newer tour closes them
+/// ([`Referee::supersede`]); the caps ([`Referee::make_room`]) are the backstop, and the one a member meets is
+/// [`MAX_OPEN_PER_WRITER`].
+const MAX_OPEN_MATCHES: usize = MAX_RACE_PLAYERS * MAX_OPEN_PER_WRITER + 16;
+// every seat at its own cap fits, and every open match's tour is remembered
+const _: () = assert!(MAX_OPEN_MATCHES > MAX_RACE_PLAYERS * MAX_OPEN_PER_WRITER && MAX_TOURS >= MAX_OPEN_MATCHES);
 /// The most open matches one member may have opened: two tours of six and room to spare. Past it the member's own
 /// oldest that nobody else wrote makes room ([`Referee::make_room`]), else only that member's request is refused: a
 /// device flooding keys blocks nobody else.
 const MAX_OPEN_PER_WRITER: usize = 16;
 /// The most tours a lobby remembers the writers of.
-const MAX_TOURS: usize = 64;
+const MAX_TOURS: usize = 512;
 /// Seconds a match must have been open before a newer tour or the cap may close it: by then every racer wrote its
 /// request (a second or so apart), so the first writer alone is never its majority, and a device flooding fake keys
 /// closes at most the cap's worth every this many seconds.
@@ -198,6 +201,11 @@ struct Match {
     /// 1.9.0 `0x243e7b0`, a slot of the race rule classes; a member who is not racing writes none). Each holds at least
     /// one index, so the result waits for as many listed and for their reports, bounded by the deadlines.
     writers: BTreeSet<u32>,
+    /// The writers whose request came within [`SETTLED_SECS`] of the opening ([`Match::racers_here`]).
+    settled_writers: BTreeSet<u32>,
+    /// Writers who left the lobby without being one of the players (no map entry): no longer waited for, and not
+    /// counted among the retired.
+    left: BTreeSet<u32>,
     /// When the match opened: a member whose own request comes within [`ROSTER_GRACE_SECS`] joins the roster (seated at
     /// the race's start).
     opened_at: f64,
@@ -269,7 +277,7 @@ impl Match {
             {
                 self.roster.insert(w);
             }
-            self.note_writer(w, members);
+            self.note_writer(w, members, mono);
         }
         let Some(map) = fields.get("ussid_map").and_then(Value::entries) else { return 0 };
         self.map_sent = self.map_sent.max(map.0.len());
@@ -323,16 +331,26 @@ impl Match {
         added
     }
     /// `w` wrote this match's request: one of its racers, when a member of its roster.
-    fn note_writer(&mut self, w: u32, members: &[u32]) {
+    fn note_writer(&mut self, w: u32, members: &[u32], mono: f64) {
         let member = members.is_empty() || members.contains(&w);
         if member && (self.roster.is_empty() || self.roster.contains(&w)) && self.writers.len() < MAX_RACE_PLAYERS {
             self.writers.insert(w);
+            if mono - self.opened_at <= SETTLED_SECS {
+                self.settled_writers.insert(w);
+            }
         }
     }
 
     /// Racers known to be in the race and still here: the request writers who did not leave.
     fn writers_here(&self) -> impl Iterator<Item = &u32> + '_ {
-        self.writers.iter().filter(|u| !self.retired.contains(u))
+        self.writers.iter().filter(|u| !self.retired.contains(u) && !self.left.contains(u))
+    }
+
+    /// The racers who decide whether the match may close ([`Referee::supersede`], [`Referee::make_room`]): writers
+    /// whose request came within [`SETTLED_SECS`] of its opening (a racer writes at the start; a member writing an old
+    /// key later only to hold the match open counts for nothing here), still here.
+    fn racers_here(&self) -> impl Iterator<Item = &u32> + '_ {
+        self.settled_writers.iter().filter(|u| !self.retired.contains(u) && !self.left.contains(u))
     }
 
     /// A seat a later request gave, claimed for another racer as well: nobody holds index `i` (it is still listed by
@@ -810,7 +828,7 @@ impl Referee {
             if m.final_ || m.superseded.is_some() || m.tour == tour || *first - m.opened_at < SETTLED_SECS {
                 continue;
             }
-            let here: Vec<u32> = m.writers_here().copied().collect();
+            let here: Vec<u32> = m.racers_here().copied().collect();
             let racers = here.len().max(m.roster.len().min(2));
             let moved = here.iter().filter(|u| writers.contains(u)).count();
             if moved * 2 > racers {
@@ -825,14 +843,15 @@ impl Referee {
         self.matches.iter().filter(|(_, m)| !m.final_ && m.superseded.is_none())
     }
 
-    /// Room for a match `writer` opens of tour `incoming`, when a cap is reached. Never another player's match: past
-    /// [`MAX_OPEN_PER_WRITER`], `writer`'s own oldest that no other racer still here wrote; past [`MAX_OPEN_MATCHES`],
-    /// the oldest whose writers all left. Either only once open [`SETTLED_SECS`] (so a flood churns at most a cap's
+    /// Room for a match `writer` opens of tour `incoming`, when a cap is reached. Never a match another racer still here
+    /// wrote in time ([`Match::racers_here`]): past [`MAX_OPEN_PER_WRITER`], `writer`'s own oldest that no other such
+    /// racer wrote (a racer who never writes, room 4728d678's second device, does not hold it); past
+    /// [`MAX_OPEN_MATCHES`], the oldest whose writers all left. Either only once open [`SETTLED_SECS`] (so a flood churns at most a cap's
     /// worth that often), never of `incoming`'s tour. `Err` with the cap that refuses.
     fn make_room(&mut self, incoming: &str, writer: Option<u32>, mono: f64) -> Result<(), &'static str> {
         let closable = |m: &Match, own: bool| {
             m.tour != incoming && mono - m.opened_at >= SETTLED_SECS
-                && if own { m.writers_here().all(|u| Some(*u) == writer) } else { m.writers_here().next().is_none() }
+                && if own { m.racers_here().all(|u| Some(*u) == writer) } else { m.writers_here().next().is_none() }
         };
         let oldest = |r: &Self, own: bool| {
             r.open_matches()
@@ -921,7 +940,7 @@ impl Referee {
         if self.answered.len() >= 4096 {
             self.answered.clear();
         }
-        if self.matches.len() >= 256 {
+        if self.matches.len() >= MAX_OPEN_MATCHES * 2 {
             self.matches.retain(|_, m| !m.final_);
         }
         if !self.answered.insert(key.to_owned()) {
@@ -996,6 +1015,8 @@ impl Referee {
             unseated: BTreeSet::new(),
             unseated_players: BTreeSet::new(),
             writers: BTreeSet::new(),
+            settled_writers: BTreeSet::new(),
+            left: BTreeSet::new(),
             opened_at: mono,
             vouched: BTreeMap::new(),
             first_moved_at: None,
@@ -1020,7 +1041,7 @@ impl Referee {
         };
         let mut m = m;
         if let Ok(w) = writer.parse::<u32>() {
-            m.note_writer(w, members);
+            m.note_writer(w, members, mono);
         }
         let doc = m.document(&name, now, session_count);
         self.matches.insert(name, m);
@@ -1104,7 +1125,7 @@ impl Referee {
             if m.final_ || !(m.players.contains(&ussid) || m.writers.contains(&ussid)) {
                 continue;
             }
-            m.retired.insert(ussid);
+            if m.players.contains(&ussid) { m.retired.insert(ussid); } else { m.left.insert(ussid); }
             m.publish(mono);
             Self::settle(m, mono, true);
             m.conclude(self.store.as_deref(), self.rated, now, mono);
@@ -2319,6 +2340,41 @@ mod tests {
         write_tour(&mut r, 1, "fake2", 1..=1, 31.0);
         assert!(r.tick(32, 32.0).is_empty());
         assert_eq!(open_of(&r, "kkkkk"), 1);
+        // by design, two racers of three moving on later is a majority: the match closes
+        write_tour(&mut r, 2, "fake2", 1..=1, 31.5);
+        assert_eq!(r.tick(33, 33.0).len(), 2, "the match and the first fake");
+        assert_eq!(open_of(&r, "kkkkk"), 0);
+    }
+
+    /// A member who writes old keys late, to hold them open, counts for nothing: the room's one writer still rolls its
+    /// own stale sections, and a late writer is no racer for a newer tour's majority either.
+    #[test]
+    fn a_late_writer_holds_nothing_open() {
+        let mut r = Referee::new("room-late");
+        for (k, x) in ["t0000", "t1111"].iter().enumerate() {
+            write_tour(&mut r, 2, x, 1..=6, 40.0 * k as f64);
+        }
+        // member 3 writes every open key a minute on
+        write_tour(&mut r, 3, "t0000", 1..=6, 100.0);
+        write_tour(&mut r, 3, "t1111", 1..=6, 100.0);
+        let mut opened = 0;
+        for (k, x) in ["t2222", "t3333"].iter().enumerate() {
+            opened += write_tour(&mut r, 2, x, 1..=6, 110.0 + 40.0 * k as f64).len();
+        }
+        assert_eq!(opened, 12, "every section of both tours opened");
+        assert_eq!(open_of(&r, "t3333"), 6);
+    }
+
+    /// A writer who leaves without a map entry is no longer waited for, and never counted among the retired players.
+    #[test]
+    fn a_writer_without_a_seat_who_leaves_is_not_a_retired_player() {
+        let mut r = Referee::new("room-left");
+        write_tour(&mut r, 1, "aaaaa", 1..=1, 0.0);
+        write_tour(&mut r, 3, "aaaaa", 1..=1, 0.5);
+        r.retire(3, 1, 1.0);
+        let m = r.matches.values().next().unwrap();
+        assert!(m.retired.is_empty() && m.left.contains(&3));
+        assert_eq!(m.writers_here().copied().collect::<Vec<_>>(), vec![1]);
     }
 
     /// A room where one racer writes every request (room 4728d678's pattern) and leaves tour after tour early: past its
