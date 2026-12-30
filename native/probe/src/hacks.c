@@ -120,6 +120,7 @@ static volatile unsigned g_shown; // the mask last refused (shown once per chang
 static int g_native;              // the runtime's own overlay has Settings > Hacks (hacks_set_native)
 static void (*g_report)(unsigned);
 static int g_free_fps;            // hacks_set_free_fps
+static volatile int g_preview_said;   // hacks_preview warned of something (the card shows it until told 0)
 
 static void decide_lock(void) {
     while (__atomic_exchange_n(&g_lock_decide, 1, __ATOMIC_ACQUIRE)) {}
@@ -180,8 +181,13 @@ static unsigned fps_named(unsigned mask) {
 unsigned hacks_preview(void) {
     const unsigned scanned = hacks_scan(g_rt.cfg_get);
     // with hacks_lock the runtime makes the live ones inert while online: only what applies at the game's start is
-    // sure to refuse, a frame rate above 60 among them where the runtime and the game run one (it sets the logic rate)
-    return g_lock ? fps_named(scanned & (HACK_SEED | HACK_LOGIC_HZ | (g_free_fps ? HACK_FREE_FPS : 0u))) : scanned & HACKS_BLOCKING;
+    // sure to refuse, a frame rate above 60 among them where the runtime and the game run one (it sets the logic rate).
+    // There an MKW_LOGIC_HZ is no warning: 0.1.29 ignores mkw.ini's (a stale one would warn of what never refuses), and
+    // one of the environment cannot be told from it; the lock's refusal names it all the same.
+    const unsigned mask = !g_lock ? scanned & HACKS_BLOCKING
+                          : scanned & (HACK_SEED | (g_free_fps ? HACK_FREE_FPS : (unsigned)HACK_LOGIC_HZ));
+    if (mask) g_preview_said = 1;   // the card may show it: cleared at the next allowed going online
+    return mask;
 }
 
 // The decision, with the lock taken where the runtime has one. watching (hacks_watch): only while a session allowed
@@ -197,8 +203,9 @@ static unsigned decide_now(int watching, int *live) {
     }
     const unsigned scanned = hacks_scan(g_rt.cfg_get);
     unsigned decided;
+    int lock_said = -1;   // the lock's own mask, for the log of a refusal (-1: no lock)
     if (g_lock) {
-        const int mask = g_lock(1);
+        const int mask = lock_said = g_lock(1);
         g_locked = 1;
         static volatile int code_said;
         if ((mask & HACK_CODE_MODS) && !code_said) {
@@ -211,6 +218,12 @@ static unsigned decide_now(int watching, int *live) {
     }
     g_session = !decided;   // a refusal ends the session: the lock stays held until hacks_offline
     decide_unlock();
+    if (decided && lock_said >= 0) {   // the cause as found, for a report: HACK_FREE_FPS may stand for either
+        char keys[160];
+        hacks_describe(scanned, 1, keys, sizeof keys);
+        mkwmp_log("hacks: the runtime's lock reports %#x (seed 0x8, logic rate 0x20, code mods 0x200); the settings now: %s",
+                  (unsigned)lock_said, keys[0] ? keys : "none");
+    }
     return decided;
 }
 
@@ -367,8 +380,10 @@ unsigned hacks_going_online(void) {
     int live = 0;
     const unsigned mask = decide_now(0, &live);
     if (!mask) {
-        if (g_shown && g_report) g_report(0);   // what was refused is allowed again
-        g_shown = 0;
+        // what was refused, or what the card warned of before the first try, is allowed (the preview can be wrong: the
+        // game's start decides)
+        if ((g_shown || g_preview_said) && g_report) g_report(0);
+        g_shown = 0, g_preview_said = 0;
         classic_enforce(1);
         return 0;
     }

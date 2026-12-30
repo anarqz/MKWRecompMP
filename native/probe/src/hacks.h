@@ -90,11 +90,13 @@ void hacks_set_native(int native, void (*report)(unsigned mask));
 // at start) as the way out. The length written; 0 for no mask. Pure.
 size_t hacks_refusal_text(unsigned mask, int native, char *out, size_t cap);
 // What would refuse going online now, read from the settings without locking anything: every cheating hack that is
-// on; with hacks_lock only the ones the runtime cannot make inert while the game runs (the seed, the logic rate, and a
-// frame rate above 60 where hacks_set_free_fps said the runtime and game have one).
+// on; with hacks_lock only the ones the runtime cannot make inert while the game runs (the seed, and the logic rate, or
+// where hacks_set_free_fps said the runtime and game have frame rates above 60, one of those instead: 0.1.29 ignores
+// mkw.ini's MKW_LOGIC_HZ). A guess from the settings: the next allowed going online tells the report 0 if it warned.
 unsigned hacks_preview(void);
 // Whether this runtime and game can run a frame rate above 60 (mkw-recomp 0.1.29 or later with game 1.9.0): the
-// preview warns for one, and the lock's logic rate (decided or previewed) is named as HACK_FREE_FPS. Off by default.
+// preview warns for one (and not for MKW_LOGIC_HZ), and the lock's logic rate is named as HACK_FREE_FPS, with the lock's
+// mask and the settings logged beside the refusal. Off by default.
 void hacks_set_free_fps(int possible);
 
 // The player goes online: locks the runtime's hacks (API 6), then decides. 0: go online; else the blocking mask (the

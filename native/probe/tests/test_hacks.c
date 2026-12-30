@@ -18,9 +18,10 @@ static int failures, checks;
 #define CHECK(c) do { ++checks; if (!(c)) { printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
 
 // ---- the fakes
-static char g_line[512];
+static char g_line[512], g_prev_line[512];
 static int g_lines;
 void mkwmp_log(const char *fmt, ...) {
+    memcpy(g_prev_line, g_line, sizeof g_line);
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(g_line, sizeof g_line, fmt, ap);
@@ -356,7 +357,7 @@ int main(void) {
     set("MKW_SEED", "7");
     CHECK(hacks_preview() == (HACK_SEED | HACK_FREE_FPS));
     set("MKW_SEED", ""), set("MKW_LOGIC_HZ", "120");
-    CHECK(hacks_preview() == HACK_FREE_FPS);   // 0.1.29: a logic rate is named with the frame rate (hacks.c fps_named)
+    CHECK(hacks_preview() == 0);   // 0.1.29 ignores mkw.ini's MKW_LOGIC_HZ: no warning (the lock's refusal names it)
     set("MKW_LOGIC_HZ", ""), set("MKW_FPS", "60");
     CHECK(hacks_preview() == 0);
     // refused at 144, then Frame rate set to 60 without a restart: the game still runs the rate it started with, which
@@ -379,10 +380,27 @@ int main(void) {
     g_toast[0] = 0;
     CHECK(hacks_going_online() == HACK_FREE_FPS && g_locked == 0 && g_toasts == toasts3 + 1);
     CHECK(strstr(g_toast, "The game started at a frame rate above 60 (or with a logic-rate setting)") && !strstr(g_toast, "Settings > Hacks"));
+    // the log keeps the cause as found, the line before the refusal's: the lock's mask and the settings
+    CHECK(strstr(g_prev_line, "hacks: the runtime's lock reports 0x20") == g_prev_line && strstr(g_prev_line, "the settings now: MKW_LOGIC_HZ"));
     hacks_refusal_text(HACK_SEED | HACK_FREE_FPS, 0, text, sizeof text);   // launcher mode, with the seed
     CHECK(strstr(text, "PLAY in MKWRecompMP") && strstr(text, "the game started above 60"));
-    set("MKW_LOGIC_HZ", "");
+    // the card before the first try: a stale logic_hz = 120 in mkw.ini at 60 fps warns of nothing (0.1.29 ignores it)
+    set("MKW_FPS", "60");
+    CHECK(hacks_preview() == 0);
     g_lock_mask = 0;
+    CHECK(hacks_going_online() == 0);   // allowed: what was refused above is told 0
+    hacks_offline();
+    // a warning the start did not bear out (144 chosen after the game started at 60): the next allowed going online
+    // clears the card, once
+    set("MKW_LOGIC_HZ", ""), set("MKW_FPS", "144");
+    CHECK(hacks_preview() == HACK_FREE_FPS);
+    reports = g_reports;
+    CHECK(hacks_going_online() == 0 && g_reports == reports + 1 && g_reported == 0);
+    hacks_offline();
+    const int lines = g_lines;
+    CHECK(hacks_going_online() == 0 && g_reports == reports + 1 && g_lines == lines);   // allowed: nothing logged
+    hacks_offline();
+    set("MKW_LOGIC_HZ", "");
     hacks_set_runtime(NULL, fake_toast);   // no lock: a runtime before 0.1.29, the setting refuses nothing
     set("MKW_FPS", "144");
     CHECK(hacks_preview() == 0 && hacks_going_online() == 0);
