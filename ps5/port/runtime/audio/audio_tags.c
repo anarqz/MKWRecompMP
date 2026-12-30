@@ -15,11 +15,14 @@
 //
 // The table is a sorted array of disjoint ranges [start, end) with a category, adjacent ranges of one category merged
 // (a stream read chunk after chunk is one range). Writers are the file threads, the reader the render thread.
+// (MKWMP) A range's "cat" is a whole tag (audio_tags.h AUDIO_TAG): the category and the plugins' route of its sound's
+// name (audio_route.c), so a mod can take some sounds by name; ranges merge only with the same tag.
 #include "audio_tags.h"
 
 #include <stdlib.h>
 #include <string.h>
 
+#include "audio_route.h"
 #include "cfg.h"
 #include "dispatch.h"
 #include "host.h"
@@ -120,13 +123,32 @@ int audio_cat_of_name(const char *name, size_t n) {
     return AUDIO_CAT_EFFECTS;
 }
 
-int audio_cat_of_path(const char *path) {
-    if (!path) return AUDIO_CAT_UNTAGGED;
+// (MKWMP) The category and the route of a sound's name
+static int tag_of_name(const char *name, size_t n) {
+    return AUDIO_TAG(audio_cat_of_name(name, n), audio_route_of_name(name, n));
+}
+
+// A stream's name: the path's file name without ".bwav", NULL for another file
+static const char *stream_name(const char *path, size_t *n) {
+    if (!path) return NULL;
     const char *name = strrchr(path, '/');
     name = name ? name + 1 : path;
-    size_t n = strlen(name);
-    if (n < 5 || strcmp(name + n - 5, ".bwav")) return AUDIO_CAT_UNTAGGED;
-    return audio_cat_of_name(name, n - 5);
+    *n = strlen(name);
+    if (*n < 5 || strcmp(name + *n - 5, ".bwav")) return NULL;
+    *n -= 5;
+    return name;
+}
+
+int audio_cat_of_path(const char *path) {
+    size_t n;
+    const char *name = stream_name(path, &n);
+    return name ? audio_cat_of_name(name, n) : AUDIO_CAT_UNTAGGED;
+}
+
+int audio_tag_of_path(const char *path) {
+    size_t n;
+    const char *name = stream_name(path, &n);
+    return name ? tag_of_name(name, n) : AUDIO_CAT_UNTAGGED;
 }
 
 static uint32_t le32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -145,7 +167,7 @@ int audio_tag_bars(const uint8_t *p, uint64_t n) {
     uint32_t assets = le32(p + 12);
     uint64_t table = 16 + (uint64_t)assets * 4;
     if (!assets || table + (uint64_t)assets * 8 > n) return 0;
-    uint32_t (*a)[2] = malloc((size_t)assets * sizeof *a);   // {BWAV offset, category}
+    uint32_t (*a)[2] = malloc((size_t)assets * sizeof *a);   // {BWAV offset, tag}
     if (!a) return 0;
     for (uint32_t i = 0; i < assets; i++) {
         uint32_t amta = le32(p + table + i * 8), bwav = le32(p + table + i * 8 + 4);
@@ -156,7 +178,7 @@ int audio_tag_bars(const uint8_t *p, uint64_t n) {
         uint64_t at = (uint64_t)amta + 0x24 + le32(p + amta + 0x24);
         const uint8_t *end = at < n ? memchr(p + at, 0, n - at) : NULL;
         a[i][0] = bwav;
-        a[i][1] = (uint32_t)(end ? audio_cat_of_name((const char *)p + at, (size_t)(end - (p + at))) : AUDIO_CAT_EFFECTS);
+        a[i][1] = (uint32_t)(end ? tag_of_name((const char *)p + at, (size_t)(end - (p + at))) : AUDIO_CAT_EFFECTS);
     }
     qsort(a, assets, sizeof *a, by_offset);
     for (uint32_t i = 0; i < assets; i++) {
@@ -171,9 +193,9 @@ void audio_tag_copy(uintptr_t dst, uintptr_t src, uint64_t n) {
     if (!n || dst + n < dst) return;
     // Only the bitmap is safe to read without lock. Writers change count under the table lock.
     if (!page_tagged(src) && !range_tagged(dst, n)) return;
-    int cat = audio_tag_at(src);
+    int tag = audio_tag_info(src), cat = AUDIO_TAG_CAT(tag);
     if (cat != AUDIO_CAT_UNTAGGED) __atomic_add_fetch(&copies[cat], 1, __ATOMIC_RELAXED);
-    audio_tag_write(dst, n, cat);
+    audio_tag_write(dst, n, tag);
 }
 
 void audio_tag_decoded(const uint8_t *p, uint64_t n) {
@@ -249,12 +271,14 @@ void audio_tag_write(uintptr_t addr, uint64_t n, int cat) {
     plat_mutex_unlock(&lock);
 }
 
-int audio_tag_at(uintptr_t addr) {
+int audio_tag_info(uintptr_t addr) {
     plat_mutex_lock_shared(&lock);
-    int i = first_after(addr), cat = i < count && ranges[i].start <= addr ? ranges[i].cat : AUDIO_CAT_UNTAGGED;
+    int i = first_after(addr), tag = i < count && ranges[i].start <= addr ? ranges[i].cat : AUDIO_CAT_UNTAGGED;
     plat_mutex_unlock_shared(&lock);
-    return cat;
+    return tag;
 }
+
+int audio_tag_at(uintptr_t addr) { return AUDIO_TAG_CAT(audio_tag_info(addr)); }
 
 int audio_tag_count(void) {
     plat_mutex_lock_shared(&lock);

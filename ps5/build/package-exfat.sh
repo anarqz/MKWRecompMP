@@ -19,13 +19,14 @@ cleanup() {
 }
 trap cleanup EXIT
 rm -rf "$TREE" "$IMG"
-mkdir -p "$TREE/spirv" "$TREE/mods/mkwmp/i18n" "$MNT"
+mkdir -p "$TREE/spirv" "$TREE/mods/mkwmp/i18n" "$TREE/mods/DS5Experience/i18n" "$MNT"
 # The tree of package.sh
 cp -a "$B/ps5/title/PPSA99180/." "$TREE/"
 cp -a "$WORK/port/game/exefs" "$TREE/exefs"
 cp -a "$B/pipeline-pairs.bin" "$TREE/"
 cp "$WORK/ps5/mkwmp.ini.ps5" "$TREE/mkwmp.ini"
 find "$WORK/mkwmp/native/probe/i18n" -maxdepth 1 -name '*.json' -not -name map.json -exec cp {} "$TREE/mods/mkwmp/i18n/" \;
+cp "$WORK"/mods/ds5experience/i18n/*.json "$TREE/mods/DS5Experience/i18n/"
 cp "$B"/spirv/*.tsv "$TREE/spirv/" 2>/dev/null || true
 cp "$B/spirv/shaders.pack" "$TREE/spirv/"
 for f in eboot.bin sce_sys/param.json sce_module/libc.prx exefs/main.npdm; do

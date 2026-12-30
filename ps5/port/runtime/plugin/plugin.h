@@ -15,6 +15,9 @@ int plugins_tab_count(void);
 const char *plugins_tab_title(int i);
 void plugins_tab_draw(int i, float scale);
 void plugins_tab_shown(int i);
+// (MKWMP) The plugins' pad filters (MkwPluginApi.input_filter) on a player's read: the Switch buttons (bits 0-15 of
+// input.h's) and the sticks {lx, ly, rx, ry}; guide is the Guide button held (player 1). Any input thread; no wait.
+void plugins_pad_filter(int player, uint64_t *buttons, int32_t sticks[4], int guide);
 int plugins_count(void);               // (MKWMP) the plugins that started (the native overlay's Mods tab)
 const char *plugins_mod_name(int i);   // ... their mods' names
 

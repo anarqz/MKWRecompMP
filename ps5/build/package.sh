@@ -1,6 +1,6 @@
 #!/bin/bash
 # The package: one UFS2 image (.ffpkg) that ShadowMountPlus mounts as the title (/app0), with the title, the game code
-# built from the player's own copy, the translated shaders, the mod's texts and the first settings. build.sh runs it.
+# built from the player's own copy, the translated shaders, the mods' texts and the first settings. build.sh runs it.
 #
 # The game itself is not in it: the player's .nup goes beside it, in the data folder the title reads and writes
 # (<homebrew>/PPSA99180/mkwmp/, port/runtime/platform/ps5_sys.c ps5_boot: the .nup there, whatever its name).
@@ -9,12 +9,13 @@ set -euo pipefail
 : "${WORK:?}" "${OUT:?}" "${GAME:?}" "${VERSION:?}"
 B=$WORK/port/build TREE=$OUT/tree PKG=$OUT/PPSA99180.ffpkg
 rm -rf "$TREE" "$PKG" "$OUT/package.json"
-mkdir -p "$TREE/spirv" "$TREE/mods/mkwmp/i18n"
+mkdir -p "$TREE/spirv" "$TREE/mods/mkwmp/i18n" "$TREE/mods/DS5Experience/i18n"
 cp -a "$B/ps5/title/PPSA99180/." "$TREE/"                       # eboot.bin, sce_sys/, sce_module/
 cp -a "$WORK/port/game/exefs" "$TREE/exefs"
 cp -a "$B/pipeline-pairs.bin" "$TREE/"
 cp "$WORK/ps5/mkwmp.ini.ps5" "$TREE/mkwmp.ini"                  # copied to the data folder when there is none
 find "$WORK/mkwmp/native/probe/i18n" -maxdepth 1 -name '*.json' -not -name map.json -exec cp {} "$TREE/mods/mkwmp/i18n/" \;
+cp "$WORK"/mods/ds5experience/i18n/*.json "$TREE/mods/DS5Experience/i18n/"     # the folder is the mod's name
 # The shaders as shaders.pack alone (every program's SPIR-V and reflection: gfx_shader_pack.c), not the 46 000 loose files
 # too: the image stays under 2 GiB, past which this makefs (Debian's 20190105) fails writing. The pack counts only while
 # its folder was not written after it: it is stamped last.

@@ -1,0 +1,21 @@
+{
+  "tab.title": "DualSense 5",
+  "need.title": "Nenhum comando DualSense encontrado",
+  "need.text": "Liga um comando sem fios DualSense para desbloquear a DualSense Experience.",
+  "intro": "Sente a corrida nas mãos: gatilhos que resistem e o som dos itens a sair do próprio comando.",
+  "row.enabled": "DualSense Experience",
+  "row.enabled.desc": "Deixa o jogo usar os gatilhos adaptáveis e o altifalante do DualSense. Liga ou desliga cada efeito abaixo.",
+  "section.effects": "Efeitos",
+  "row.triggers": "Gatilhos adaptáveis",
+  "row.triggers.desc": "O R2 resiste quando aceleras.",
+  "row.r2_accel": "Acelerar com R2, travar com L2",
+  "row.r2_accel.desc": "Põe o acelerador no gatilho para sentires a resistência. O L1 continua a usar itens e o R1 continua a saltar e a derrapar.",
+  "row.rumble": "Vibração nos embates e fora da pista",
+  "row.rumble.desc": "O comando vibra com mais força quando és atingido ou sais da pista.",
+  "row.speaker_itembox": "Caixas de itens no altifalante do comando",
+  "row.speaker_itembox.desc": "Ouve cada caixa de itens a ser apanhada, tua ou de qualquer piloto, a sair do comando.",
+  "row.speaker_items": "Itens no altifalante do comando",
+  "row.speaker_items.desc": "Os sons dos itens a serem usados, lançados e a acertar saem do comando.",
+  "row.soon_desc": "{text} {soon}",
+  "soon": "Brevemente."
+}

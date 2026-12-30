@@ -51,7 +51,7 @@ static uint32_t handle_ovl[NH];      // overlay slot + 1 of an open handle, 0 = 
 static PlatFile *handle_file[NH];    // the handle's open file: an overlay's, a loose file's or the shared package
 static uint64_t handle_base[NH];     // where the file starts in handle_file (a package's raw file), else 0
 static uint8_t *handle_mem[NH];      // a .nup zstd file, decompressed at open (handle_file NULL)
-static uint8_t handle_cat[NH];       // audio_tags.h category of the file (music, effects, voices): its reads tag memory
+static uint8_t handle_cat[NH];       // audio_tags.h tag of the file (music, effects, voices; a route): its reads tag memory
 static Pack *package;                // the RomFS is a packed dump; its rows are package_rows, in index order
 static const PackEntry *package_rows;
 static Overlay *overlays;            // sorted by RomFS index after overlay_init
@@ -782,7 +782,7 @@ uint32_t romfs_open(uint64_t *out, const char *path, int mode) {
             handle_file[j] = f;
             handle_base[j] = base;
             handle_mem[j] = mem;
-            handle_cat[j] = (uint8_t)audio_cat_of_path(p);
+            handle_cat[j] = (uint8_t)audio_tag_of_path(p);   // (MKWMP) with the plugins' route of the stream's name
             *out = ROMFS_HANDLE_BASE + j;
             plat_mutex_unlock(&lock);
             return 0;

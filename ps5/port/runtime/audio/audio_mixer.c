@@ -22,9 +22,11 @@
 #include "gfx.h"
 #include "audio_effects.h"
 #include "audio_reverb.h"
+#include "audio_route.h"
 #include "audio_tags.h"
 #include "audren.h"
 #include "host.h"
+#include "mkw_audio.h"
 
 #define MAX_FRAME 1024
 #define RING_FRAMES 16384            // output frames (2 or 6 channels each), about 340 ms at 48 kHz
@@ -64,6 +66,8 @@ typedef struct Mixer {
     double ratio, skew;                            // rate_match: the stream's resampling ratio; MKWMP_AUDIO_SKEW
     double rm_frames, rm_secs, rm_fill;            // device frames and seconds measured (decaying), queued sum
     uint64_t rm_ns, rm_pulled; int rm_blocks, rm_logged;
+    float tap[MKW_AUDIO_ROUTES][MAX_FRAME];        // (MKWMP) this block of each plugin route's voices (audio_route.h)
+    unsigned tap_used;                             // routes a voice was added to this block (bit route - 1)
 } Mixer;
 
 static _Atomic float device_volume = 1.0f;
@@ -887,6 +891,51 @@ static void mix_circular_sink(AudioRenderer *r,int id) {
 }
 uint32_t audio_mixer_sink_written(AudioRenderer *r,int id) {Mixer *m=r->mixer;return m?m->sink_written[id]:0;}
 
+// (MKWMP) A voice of a plugin's route (plugin/mkw_audio.h) added to the route's block, mono: each channel at the level
+// the game sends it (the root of its summed squared mix volumes, through its splitter or its mix: distance, panning
+// and sends; at most twice the direct level) times its own volume, the channels averaged.
+static void route_tap(AudioRenderer *r, Mixer *m, const ServerVoice *v, float vs[6][MAX_FRAME], int cc, float vol,
+                      int frames, int route) {
+    float g2[6] = {0};
+    if (v->in.splitter_id != SPLITTER_UNUSED && v->in.splitter_id < (uint32_t)m->nsplit) {
+        const SplitInfo *s = &m->split[v->in.splitter_id];
+        for (int c = 0; c < cc; c++) for (int k = c; k < s->ndest; k += cc) {
+            const SplitDest *d = &m->dest[s->ids[k]];
+            if (!d->used || !mix_valid(r, d->dest)) continue;
+            for (int b = 0; b < r->mixes[d->dest].buffer_count && b < 24; b++) g2[c] += d->vol[b] * d->vol[b];
+        }
+    } else if (mix_valid(r, v->in.mix_id)) {
+        for (int c = 0; c < cc; c++) {
+            int32_t id = v->in.channel_ids[c]; if (id < 0 || id >= r->param.voice_count * 6) continue;
+            const AudrenChannelIn *ch = &r->channels[id];
+            for (int b = 0; b < r->mixes[v->in.mix_id].buffer_count && b < 24; b++) g2[c] += ch->mix[b] * ch->mix[b];
+        }
+    }
+    float *t = m->tap[route - 1];
+    for (int c = 0; c < cc; c++) {
+        float g = sqrtf(g2[c]);
+        g = (g > 2 ? 2 : g) * vol / (float)cc;
+        if (!(g > 0)) continue;
+        for (int k = 0; k < frames; k++) t[k] += vs[c][k] * g;
+    }
+    m->tap_used |= 1u << (route - 1);
+}
+
+// Each route that is not OFF gets this block (silence when none of its voices played) at the output's level.
+static void route_push_all(AudioRenderer *r, Mixer *m, int frames) {
+    const float gain = host_volume() * background_gain() * atomic_load(&device_volume) * (r->mixes[0].in_use ? r->mixes[0].volume : 1.0f);
+    for (int q = 1; q <= MKW_AUDIO_ROUTES; q++) {
+        float *t = m->tap[q - 1];
+        int used = m->tap_used >> (q - 1) & 1;
+        if (audio_route_mode(q) != MKW_AUDIO_ROUTE_OFF) {
+            for (int k = 0; used && k < frames; k++) { float x = t[k] * gain; t[k] = x == x ? x : 0; }
+            audio_route_push(q, t, frames, (int)r->param.sample_rate);
+        }
+        if (used) memset(t, 0, (size_t)frames * sizeof *t);
+    }
+    m->tap_used = 0;
+}
+
 void audio_mixer_render(AudioRenderer *r, double seconds) {
     (void)seconds;
     Mixer *m = r->mixer; if (!m) return;
@@ -918,9 +967,13 @@ void audio_mixer_render(AudioRenderer *r, double seconds) {
         int cc = (int)v->in.channel_count; if (cc < 1 || cc > 6) { report_once(m, 2, "voice channel count unsupported", cc); continue; }
         // music, effects and voices: the sound file its buffer was read from (audio_tags.c), its own volume
         const uint64_t buf_at = v->buffers[v->index & 3].address, gen = audio_tag_gen();
-        if (buf_at != v->tag_addr || gen != v->tag_gen)
-            v->tag_addr = buf_at, v->tag_gen = gen, v->tag_cat = (uint8_t)audio_tag_at((uintptr_t)buf_at);
-        const int cat = v->tag_cat;
+        if (buf_at != v->tag_addr || gen != v->tag_gen) {
+            const int tag = audio_tag_info((uintptr_t)buf_at);
+            v->tag_addr = buf_at, v->tag_gen = gen;
+            v->tag_cat = (uint8_t)AUDIO_TAG_CAT(tag), v->tag_route = (uint8_t)AUDIO_TAG_ROUTE(tag);
+        }
+        const int cat = v->tag_cat, route = v->tag_route;
+        const int routed = route ? audio_route_mode(route) : MKW_AUDIO_ROUTE_OFF;   // (MKWMP) a plugin's sound
         const float vol = v->in.volume * audio_cat_gain(cat);
         m->cat_blocks[cat]++;
         voice_render(r, v, vs, frames);
@@ -951,6 +1004,10 @@ void audio_mixer_render(AudioRenderer *r, double seconds) {
                     vs[c][k] = y;
                 }
             }
+        }
+        if (routed != MKW_AUDIO_ROUTE_OFF) {   // (MKWMP) the route keeps it; MOVE: the console's output does not play it
+            route_tap(r, m, v, vs, cc, vol, frames, route);
+            if (routed == MKW_AUDIO_ROUTE_MOVE) continue;
         }
         if (v->in.splitter_id != SPLITTER_UNUSED && v->in.splitter_id < (uint32_t)m->nsplit) {
             const SplitInfo *s = &m->split[v->in.splitter_id];
@@ -1026,6 +1083,7 @@ void audio_mixer_render(AudioRenderer *r, double seconds) {
             lr[2 * k] = l > 1 ? 1 : l < -1 ? -1 : l; lr[2 * k + 1] = rr > 1 ? 1 : rr < -1 ? -1 : rr;
         }
     } else if (!sink && !circular) report_once(m, 5, "no device sink in use", r->param.sink_count);
+    route_push_all(r, m, frames);   // (MKWMP) the plugins' routes
     level_note(r, m, lr, frames * oc);
     raw_note(lr, frames * oc);
     output_push(m, lr, frames);

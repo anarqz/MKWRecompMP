@@ -66,6 +66,7 @@ not been tried without the swap. They lower the picture's quality. With the game
 | `build/` | `build.sh`: a `.nup` to `PPSA99180.ffpkg`. `toolchain.sh`: the tools it needs, on a Linux of yours |
 | `toolchain/` | the PS5 compiler, libraries and Vulkan driver, and how the title is linked |
 | `port/` | the game's port: the recompiler (`recomp/`), the shader translator (`sm86/`, `tools/shaders/`) and what the game runs on (`runtime/`) |
+| `mods/ds5experience/` | DS5Experience, a mod of the PS5's own built into the title: the DualSense's adaptive triggers and speaker, with a tab of its own, **DualSense 5** ([README](mods/ds5experience/README.md)) |
 | `sce_sys/`, `mkwmp.ini.ps5` | the title's name and art, and the settings of a first start |
 
 The mod itself is `../native/probe`, the same sources as on a PC (`build_builtin.py` lists them), and Infinity's library is

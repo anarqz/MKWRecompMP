@@ -42,14 +42,15 @@ PY=$UV_PROJECT_ENVIRONMENT/bin/python
 VERSION=$(tr -d '\r\n' < "$ROOT/VERSION")
 export MKWMP_BUILD_VERSION=$VERSION                   # the version the title reports
 
-# The tree to $WORK (port/, ps5/ and mkwmp/, the mod); files gone from it go, what was built and the game's files stay
+# The tree to $WORK (port/, mods/, ps5/ and mkwmp/, the mod); files gone from it go, what was built and the game's files stay
 # By content, and a file that changed gets the date of now: the installer's source is all dated 1970 (make.py), and with
 # that date kept ninja took a changed file for an old one and left it out of an update.
 echo "==> sync"
-mkdir -p "$WORK/port" "$WORK/ps5" "$WORK/mkwmp"
+mkdir -p "$WORK/port" "$WORK/mods" "$WORK/ps5" "$WORK/mkwmp"
 SYNC=(rsync -a --checksum --no-times --delete)
 "${SYNC[@]}" --exclude '/build/' --exclude '/game/' --exclude '/scratchpad/' "$ROOT/ps5/port/" "$WORK/port/"
-"${SYNC[@]}" --exclude '/port/' --exclude '/installer/' "$ROOT/ps5/" "$WORK/ps5/"
+"${SYNC[@]}" "$ROOT/ps5/mods/" "$WORK/mods/"
+"${SYNC[@]}" --exclude '/port/' --exclude '/mods/' --exclude '/installer/' "$ROOT/ps5/" "$WORK/ps5/"
 "${SYNC[@]}" --exclude 'build/' --exclude 'target/' --exclude '.git' --exclude '/ps5/' "$ROOT/" "$WORK/mkwmp/"
 find "$WORK/ps5" -type f \( -name '*.sh' -o -name '*.ld' -o -name '*.ini.ps5' \) -exec sed -i 's/\r$//' {} +
 
@@ -100,7 +101,8 @@ if [[ -z ${INFINITY_LIB:-} ]]; then
         --target-dir "$WORK/port/build/infinity"
     export INFINITY_LIB=$WORK/port/build/infinity/x86_64-sie-ps5/ps5/libinfinity.a
 fi
-step build "$PY" tools/build/build.py --target ps5 --gen "$GEN" --plugin "$WORK/mkwmp/native/probe"
+# with DS5Experience, the PS5's own mod (ps5/mods/ds5experience): the DualSense's triggers and speaker
+step build "$PY" tools/build/build.py --target ps5 --gen "$GEN" --plugin "$WORK/mkwmp/native/probe" --plugin "$WORK/mods/ds5experience"
 step link env OUT="$WORK/port/build/ps5" bash "$WORK/ps5/toolchain/link_title.sh"
 step package env WORK="$WORK" OUT="$OUT" GAME="$GAME" VERSION="$VERSION" bash "$WORK/ps5/build/package.sh"
 echo "==> BUILT: $OUT/PPSA99180.ffpkg"

@@ -1,0 +1,21 @@
+{
+  "tab.title": "DualSense 5",
+  "need.title": "No DualSense controller found",
+  "need.text": "Connect a DualSense wireless controller to unlock the DualSense Experience.",
+  "intro": "Feel the race in your hands: triggers that push back and the items' sounds right in the controller.",
+  "row.enabled": "DualSense Experience",
+  "row.enabled.desc": "Lets the game use the DualSense's adaptive triggers and speaker. Turn the effects below on or off one by one.",
+  "section.effects": "Effects",
+  "row.triggers": "Adaptive triggers",
+  "row.triggers.desc": "R2 pushes back as you accelerate.",
+  "row.r2_accel": "Accelerate with R2, brake with L2",
+  "row.r2_accel.desc": "Puts the accelerator on the trigger so you can feel it. L1 still uses items and R1 still hops and drifts.",
+  "row.rumble": "Rumble on hits and off the track",
+  "row.rumble.desc": "The controller shakes harder when you are hit or drive off the track.",
+  "row.speaker_itembox": "Item boxes on the controller speaker",
+  "row.speaker_itembox.desc": "Hear every item box being picked up, yours or any racer's, from the controller.",
+  "row.speaker_items": "Items on the controller speaker",
+  "row.speaker_items.desc": "Items being used, thrown and hitting are played from the controller.",
+  "row.soon_desc": "{text} {soon}",
+  "soon": "Coming soon."
+}

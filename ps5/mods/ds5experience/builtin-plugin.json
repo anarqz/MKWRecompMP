@@ -1,0 +1,14 @@
+{
+  "name": "DS5Experience",
+  "init": "mkw_plugin_init",
+  "ui_init": "mkw_ui_init",
+  "sources": ["src/plugin.c", "src/ui.c", "src/pad_none.c", "src/speaker_none.c"],
+  "include": ["src", "../../port/runtime/plugin"],
+  "cflags": ["-Wno-unused-parameter"],
+  "targets": {
+    "ps5": {
+      "sources": ["src/pad_ps5.c", "src/speaker_ps5.c"],
+      "exclude": ["src/pad_none.c", "src/speaker_none.c"]
+    }
+  }
+}

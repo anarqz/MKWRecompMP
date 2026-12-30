@@ -1,0 +1,21 @@
+{
+  "tab.title": "DualSense 5",
+  "need.title": "Nenhum controle DualSense encontrado",
+  "need.text": "Conecte um controle sem fio DualSense para liberar a DualSense Experience.",
+  "intro": "Sinta a corrida nas mãos: gatilhos que resistem e o som dos itens saindo do próprio controle.",
+  "row.enabled": "DualSense Experience",
+  "row.enabled.desc": "Deixa o jogo usar os gatilhos adaptativos e o alto-falante do DualSense. Ligue ou desligue cada efeito abaixo.",
+  "section.effects": "Efeitos",
+  "row.triggers": "Gatilhos adaptativos",
+  "row.triggers.desc": "O R2 resiste quando você acelera.",
+  "row.r2_accel": "Acelerar com R2, frear com L2",
+  "row.r2_accel.desc": "Coloca o acelerador no gatilho para você sentir a resistência. O L1 continua usando itens e o R1 continua pulando e derrapando.",
+  "row.rumble": "Vibração em batidas e fora da pista",
+  "row.rumble.desc": "O controle vibra mais forte quando você é atingido ou sai da pista.",
+  "row.speaker_itembox": "Caixas de item no alto-falante do controle",
+  "row.speaker_itembox.desc": "Ouça cada caixa de item sendo pega, sua ou de qualquer piloto, saindo do controle.",
+  "row.speaker_items": "Itens no alto-falante do controle",
+  "row.speaker_items.desc": "Os sons dos itens sendo usados, lançados e acertando saem do controle.",
+  "row.soon_desc": "{text} {soon}",
+  "soon": "Em breve."
+}

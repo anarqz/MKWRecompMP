@@ -1,0 +1,21 @@
+{
+  "tab.title": "DualSense 5",
+  "need.title": "No se ha encontrado ningún mando DualSense",
+  "need.text": "Conecta un mando inalámbrico DualSense para desbloquear la DualSense Experience.",
+  "intro": "Siente la carrera en tus manos: gatillos que oponen resistencia y el sonido de los objetos saliendo del propio mando.",
+  "row.enabled": "DualSense Experience",
+  "row.enabled.desc": "Permite que el juego use los gatillos adaptativos y el altavoz del DualSense. Activa o desactiva cada efecto de abajo.",
+  "section.effects": "Efectos",
+  "row.triggers": "Gatillos adaptativos",
+  "row.triggers.desc": "El R2 opone resistencia al acelerar.",
+  "row.r2_accel": "Acelerar con R2, frenar con L2",
+  "row.r2_accel.desc": "Pone el acelerador en el gatillo para que notes la resistencia. L1 sigue usando objetos y R1 sigue saltando y derrapando.",
+  "row.rumble": "Vibración en los golpes y fuera de la pista",
+  "row.rumble.desc": "El mando vibra con más fuerza cuando te golpean o te sales de la pista.",
+  "row.speaker_itembox": "Cajas de objetos en el altavoz del mando",
+  "row.speaker_itembox.desc": "Escucha cada caja de objetos recogida, tuya o de cualquier piloto, desde el mando.",
+  "row.speaker_items": "Objetos en el altavoz del mando",
+  "row.speaker_items.desc": "Los sonidos de los objetos al usarlos, lanzarlos y al golpear salen del mando.",
+  "row.soon_desc": "{text} {soon}",
+  "soon": "Próximamente."
+}

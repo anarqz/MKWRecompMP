@@ -12,6 +12,7 @@
 
 #include <SDL3/SDL.h>
 
+#include "audio_route.h"   // (MKWMP) the "audio" extension
 #include "cfg.h"
 #include "dispatch.h"
 #include "hacks.h"   // (MKWMP) hacks_lock
@@ -142,6 +143,32 @@ static int api_on_exit(void (*cb)(void *user), void *user) {
     return 1;
 }
 
+// ---- (MKWMP) version 4's input_filter, which mkw_plugin.h declared and this runtime had left NULL: one filter per
+// plugin, in load order, run by input/input.c at every read of a player's pad, before the menu shortcut and the game.
+// Written only during mkw_plugin_init (the main thread, before the game reads any input); count is published last.
+static struct { MkwPadFn fn; void *user; } pad_filter[MAX_PLUGINS];
+static int npad_filter;
+
+static int api_input_filter(MkwPadFn fn, void *user) {
+    int n = npad_filter;
+    if (!in_init || !fn || n == MAX_PLUGINS) {
+        rt_log("plugin: input_filter refused: only from mkw_plugin_init, with a function, one per plugin");
+        return 0;
+    }
+    pad_filter[n].fn = fn, pad_filter[n].user = user;
+    __atomic_store_n(&npad_filter, n + 1, __ATOMIC_RELEASE);
+    return 1;
+}
+
+void plugins_pad_filter(int player, uint64_t *buttons, int32_t sticks[4], int guide) {
+    int n = __atomic_load_n(&npad_filter, __ATOMIC_ACQUIRE);
+    if (!n) return;
+    MkwPad p = {sizeof p, player, *buttons & 0xffffu, sticks[0], sticks[1], sticks[2], sticks[3], player ? 0 : guide};
+    for (int i = 0; i < n; i++) pad_filter[i].fn(&p, pad_filter[i].user);
+    *buttons = (*buttons & ~0xffffull) | (p.buttons & 0xffffu);   // the stick directions (bits 16-23) are the runtime's
+    sticks[0] = p.lx, sticks[1] = p.ly, sticks[2] = p.rx, sticks[3] = p.ry;
+}
+
 static char profile_name[PLAYER_NAME_BYTES];   // the player playing (player_name of rt_config()->profile)
 
 // The table has no context argument, so each plugin slot gets its own pair of entries that know whose settings they
@@ -172,8 +199,10 @@ static int (*const setting_set_slot[MAX_PLUGINS])(const char *, const char *) = 
 _Static_assert(MAX_PLUGINS == 32, "one setting slot per plugin");
 
 // Named extensions: "ui" is ui_ext.c's (mkw_ui.h), as anarqz/mkw-recomp's plugin.c. One entry per plugin slot, as
-// setting_get: the table has no context argument (the extension's own table has one).
+// setting_get: the table has no context argument (the extension's own table has one). (MKWMP) "audio" is
+// audio/audio_route.c's (mkw_audio.h): the game's sounds by name, one table for every plugin.
 static const void *extension_of(int i, const char *name, uint32_t version) {
+    if (name && !strcmp(name, "audio")) return audio_route_api(version);
     return ui_ext_api(plugins[i].mod_name, plugins[i].mod_dir, plugins[i].file, name, version);
 }
 #define SLOT(i) static const void *ext##i(const char *n, uint32_t v) { return extension_of(i, n, v); }
@@ -218,6 +247,7 @@ static const MkwPluginApi api_template = {
     .on_exit = api_on_exit,
     .hacks_lock = hacks_lock,   // (MKWMP) version 6's: core/hacks/lock.c
     .game_clock = api_game_clock,   // (MKWMP) version 7's
+    .input_filter = api_input_filter,   // (MKWMP) version 4's pad filter (DS5Experience's R2 and L2)
     // language, profile_name, setting_get, setting_set and extension: per plugin (start_plugin)
 };
 
@@ -245,10 +275,12 @@ static int start_plugin(Plugin *q, MkwPluginInit init) {
     q->api.setting_set = setting_set_slot[nplugins];
     q->api.extension = extension_slot[nplugins];
     const char *message = NULL;
+    int filters_before = npad_filter;
     in_init = 1;
     int r = init(&q->api, MKWMP_PLUGIN_API_VERSION, &message);
     in_init = 0;
     if (r) {
+        __atomic_store_n(&npad_filter, filters_before, __ATOMIC_RELEASE);   // (MKWMP) its pad filter goes with it
         char why[300];
         snprintf(why, sizeof why, "%s (code %d)", message && *message ? message : "it declined to start", r);
         plugin_problem(q, why);
