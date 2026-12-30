@@ -117,8 +117,25 @@ pub const ROSTER_GRACE_SECS: f64 = 5.0;
 const MAX_PLAYERS: i64 = 24;
 /// The most players (and race-player indices) one match takes.
 const MAX_RACE_PLAYERS: usize = MAX_PLAYERS as usize;
-/// The most matches a lobby keeps open at once.
-const MAX_OPEN_MATCHES: usize = 8;
+/// The most matches a lobby keeps open at once: two knockout tours of six sections and room to spare. A tour opens all
+/// its sections at once; one left before its end (players back to the menu) leaves the sections nobody played open, and
+/// a cap of 8 then refused most of the next tour's (live 2026-12-30, rooms 0b1f5d24 and 4728d678: 0x606314c9, the
+/// start waiter's 36 s, on every device at once). A newer tour closes them ([`Referee::supersede`]); the cap is the
+/// backstop.
+const MAX_OPEN_MATCHES: usize = 16;
+/// The most tours a lobby remembers the writers of.
+const MAX_TOURS: usize = 64;
+
+/// The tour a request key belongs to: the key without its section number. Keys are `<course>_1_0_<section>_<x>`
+/// (`Surv_<course>_…` for knockout), `<x>` the same for every section of one tour and new for every tour; a race is a
+/// tour of one section.
+fn tour_of(key: &str) -> String {
+    let mut parts: Vec<&str> = key.split('_').collect();
+    if parts.len() >= 3 {
+        parts.remove(parts.len() - 2);
+    }
+    parts.join("_")
+}
 
 /// How long `m`'s order may stand still before the result is final with what it has.
 fn idle_secs(m: &Match) -> f64 {
@@ -134,6 +151,11 @@ fn final_secs(m: &Match) -> Option<f64> {
 #[derive(Debug)]
 struct Match {
     key: String,
+    /// The tour of the key ([`tour_of`]).
+    tour: String,
+    /// A newer tour closed it, or the open-match cap made room ([`Referee::supersede`], [`Referee::make_room`]): final
+    /// at the next tick, with what it has.
+    superseded: Option<&'static str>,
     /// Players in the match (`option.total_player_count`).
     total: usize,
     /// Finish / elimination order (0-based race-player indices): the reports' [`consensus`].
@@ -724,6 +746,8 @@ pub struct Referee {
     pub early_secs: f64,
     matches: HashMap<String, Match>,
     answered: HashSet<String>,
+    /// Tour -> when its first section opened, and the members who wrote one of its requests.
+    tours: HashMap<String, (f64, BTreeSet<u32>)>,
 }
 
 impl Referee {
@@ -737,7 +761,70 @@ impl Referee {
             early_secs: 0.0,
             matches: HashMap::new(),
             answered: HashSet::new(),
+            tours: HashMap::new(),
         }
+    }
+
+    /// `writer` wrote a request of `tour`. A tour seen for the first time opens now (`mono`); a later request of a tour
+    /// the lobby no longer remembers notes nothing (it must not pass for a newer tour than the ones open).
+    fn note_tour(&mut self, tour: &str, writer: Option<u32>, members: &[u32], mono: f64, opening: bool) {
+        if !self.tours.contains_key(tour) {
+            if !opening {
+                return;
+            }
+            if self.tours.len() >= MAX_TOURS {
+                // keep the tours of open matches, forget the rest
+                let open: HashSet<&str> = self.matches.values().filter(|m| !m.final_).map(|m| m.tour.as_str()).collect();
+                self.tours.retain(|t, _| open.contains(t.as_str()));
+                if self.tours.len() >= MAX_TOURS {
+                    return;
+                }
+            }
+            self.tours.insert(tour.to_owned(), (mono, BTreeSet::new()));
+        }
+        if let (Some(w), Some((_, writers))) = (writer, self.tours.get_mut(tour)) {
+            if (members.is_empty() || members.contains(&w)) && writers.len() < MAX_RACE_PLAYERS * 4 {
+                writers.insert(w);
+            }
+        }
+    }
+
+    /// A newer tour closes the open matches of every tour before it once more than half of a match's racers still here
+    /// (its request writers who did not leave) wrote one of the newer tour's requests: they left that match for the new
+    /// one. Each member writes only its own request, so one device alone never closes a match others still play. Only
+    /// forward: a late request of an older tour closes nothing opened after it.
+    fn supersede(&mut self, tour: &str) {
+        let Some((first, writers)) = self.tours.get(tour) else { return };
+        for m in self.matches.values_mut() {
+            if m.final_ || m.superseded.is_some() || m.tour == tour || m.opened_at >= *first {
+                continue;
+            }
+            let here: Vec<u32> = m.writers_here().copied().collect();
+            let moved = here.iter().filter(|u| writers.contains(u)).count();
+            if moved * 2 > here.len() {
+                eprintln!("referee: match {}: tour {tour} began with {moved} of its {} racer(s): closed", m.key, here.len());
+                m.superseded = Some("a newer tour began");
+            }
+        }
+    }
+
+    /// The open-match cap is reached: the backstop. Close the oldest open match that is neither of `incoming`'s tour nor
+    /// of the newest tour more than one racer wrote (the one being played), so the error never moves to the current
+    /// players. False when there is none.
+    fn make_room(&mut self, incoming: &str) -> bool {
+        let open = |m: &&Match| !m.final_ && m.superseded.is_none();
+        let backed = |m: &&Match| m.writers.len() >= m.roster.len().clamp(1, 2);
+        let current = self.matches.values().filter(open).filter(backed).filter(|m| m.tour != incoming)
+            .max_by(|a, b| a.opened_at.total_cmp(&b.opened_at).then_with(|| a.key.cmp(&b.key)))
+            .map(|m| m.tour.clone());
+        let oldest = self.matches.iter().filter(|(_, m)| open(m) && m.tour != incoming && Some(&m.tour) != current.as_ref())
+            .min_by(|(_, a), (_, b)| a.opened_at.total_cmp(&b.opened_at).then_with(|| a.key.cmp(&b.key)))
+            .map(|(name, _)| name.clone());
+        let Some(name) = oldest else { return false };
+        let m = self.matches.get_mut(&name).expect("listed");
+        eprintln!("referee: match {}: {MAX_OPEN_MATCHES} matches open, closed to open one of tour {incoming}", m.key);
+        m.superseded = Some("the open-match cap made room");
+        true
     }
 
     /// Any result not final yet.
@@ -766,7 +853,15 @@ impl Referee {
         let session_count = self.session_count;
         let parts: Vec<&str> = rest.split('/').collect();
         let [writer, "Request", key] = parts[..] else { return None };
-        if self.answered.contains(key) {
+        if key.len() > 128 {
+            eprintln!("referee: a request key of {} bytes: refused", key.len());
+            return None;
+        }
+        let tour = tour_of(key);
+        let answered = self.answered.contains(key);
+        self.note_tour(&tour, writer.parse::<u32>().ok(), members, mono, !answered);
+        self.supersede(&tour);
+        if answered {
             // Every member writes the match's request; the first opened it. A later one may map racers the first left
             // out (live 2026-12-15: 2-5 map entries in races of 7-12): its new entries join the map.
             let id = Uuid::new_v5(&Uuid::NAMESPACE_URL, format!("mkwmp-referee/{}/{key}", self.salt).as_bytes());
@@ -777,7 +872,10 @@ impl Referee {
             return None;
         }
         // Bounded: a few open matches per lobby, and the keys answered (a lobby lives for hours, not thousands of races).
-        if key.len() > 128 || self.matches.values().filter(|m| !m.final_).count() >= MAX_OPEN_MATCHES {
+        // A match closed meanwhile (final at the next tick) no longer counts.
+        let open = |r: &Self| r.matches.values().filter(|m| !m.final_ && m.superseded.is_none()).count();
+        if open(self) >= MAX_OPEN_MATCHES && !self.make_room(&tour) {
+            eprintln!("referee: match {key}: {} matches open, none of them closable: refused", open(self));
             return None;
         }
         if self.answered.len() >= 4096 {
@@ -840,6 +938,8 @@ impl Referee {
         let name = format!("{RESULT}{id}");
         let m = Match {
             key: key.to_owned(),
+            tour,
+            superseded: None,
             total,
             order: Vec::new(),
             published: Vec::new(),
@@ -978,6 +1078,16 @@ impl Referee {
         let mut out = Vec::new();
         for (name, m) in &mut self.matches {
             if m.final_ {
+                continue;
+            }
+            if let Some(why) = m.superseded {
+                // nobody plays it any more: final with what it has (every unlisted racer after the listed ones), and
+                // well-formed like any final (`result` of every slot, `ratings`; the 1.8.0 fields when the lobby wants)
+                eprintln!("referee: match {}: {why}, final with {} of {} listed ({})", m.key, m.order.len(), m.total,
+                          m.reports_line());
+                m.final_ = true;
+                m.conclude(self.store.as_deref(), self.rated, now, mono);
+                out.push(Verdict { doc: m.document(name, now, session_count), opened: false, final_: true });
                 continue;
             }
             if m.tracked() && !m.early(mono) {
@@ -2025,5 +2135,164 @@ mod tests {
         let got = v.doc.fields.get("ratings").and_then(Value::entries).unwrap();
         assert_eq!((rating(got, "1"), rating(got, "2")), (vr::START, vr::START));
         assert_eq!(store.get("known", "normal"), vr::Rating::default());
+    }
+
+    /// A knockout request of section `s` of tour `x` (two racers, 22 CPUs: 24 counted), as a 1.8.0 room writes it.
+    fn surv(x: &str, s: u32) -> (String, Fields) {
+        let req = Fields::new()
+            .with("users", Value::List(vec![Value::Int(1), Value::Int(2)]))
+            .with("ussid_map", Value::Map(Fields::new().with("0", Value::Int(1)).with("1", Value::Int(2))))
+            .with("mode", Value::str("survival"))
+            .with("option", Value::Map(Fields::new().with("total_player_count", Value::Int(24))));
+        (format!("Surv_3584779936_1_0_{s}_{x}"), req)
+    }
+
+    /// `writer`'s requests for sections `sections` of tour `x`: the results it opened (status 0 each), by section.
+    fn write_tour(r: &mut Referee, writer: u32, x: &str, sections: std::ops::RangeInclusive<u32>, mono: f64) -> Vec<(u32, Verdict)> {
+        sections
+            .filter_map(|s| {
+                let (key, req) = surv(x, s);
+                r.on_write(&format!("{REQUEST}{writer}/Request/{key}"), &req, &[1, 2, 3], mono as u64, mono).map(|v| (s, v))
+            })
+            .collect()
+    }
+
+    fn uuid_of(v: &Verdict) -> String {
+        v.doc.name.rsplit('/').next().unwrap().to_owned()
+    }
+
+    /// A final result the 1.8.0 reader takes: every slot listed once, a rating per player, its session fields.
+    fn well_formed_final(v: &Verdict) {
+        assert_eq!(status(v), 1, "{}", v.doc.name);
+        let mut listed = v.doc.fields.get("result").map(Value::int_list).unwrap();
+        listed.sort_unstable();
+        assert_eq!(listed, (0..24).collect::<Vec<i64>>());
+        let ratings = v.doc.fields.get("ratings").and_then(Value::entries).unwrap();
+        assert!(ratings.get("1").is_some() && ratings.get("2").is_some());
+        assert_eq!(v.doc.fields.get("user_session_count"), Some(&Value::Int(2)));
+        assert!(v.doc.fields.get("coefficients").and_then(Value::entries).is_some_and(|c| c.get("1").is_some()));
+    }
+
+    #[test]
+    fn a_key_names_its_tour_without_the_section() {
+        assert_eq!(tour_of("Surv_3584779936_1_0_4_6696e"), "Surv_3584779936_1_0_6696e");
+        assert_eq!(tour_of("Surv_3584779936_1_0_1_6696e"), tour_of("Surv_3584779936_1_0_6_6696e"));
+        assert_ne!(tour_of("Surv_3584779936_1_0_1_6696e"), tour_of("Surv_3584779936_1_0_1_23ece"));
+        assert_eq!(tour_of("226602232_1_0_1_bdd82"), "226602232_1_0_bdd82");
+        assert_eq!(tour_of("k1"), "k1");
+    }
+
+    /// Live 2026-12-30, room 0b1f5d24: tour 1 played to its end, tour 2 left after a minute with its six sections open,
+    /// then tour 3: only two of its six opened (the cap of 8), and both devices failed 36 s later (0x606314c9). Every
+    /// section of tour 3 opens now, and tour 2's close once both racers wrote tour 3.
+    #[test]
+    fn a_tour_left_early_never_keeps_the_next_from_opening() {
+        let mut r = Referee::new("room-0b1f5d24");
+        r.session_count = true;
+        // tour 1: both write all six, both report every section complete
+        let t1 = write_tour(&mut r, 1, "817ae", 1..=6, 0.0);
+        assert!(write_tour(&mut r, 2, "817ae", 1..=6, 0.5).is_empty(), "opened once");
+        let all: Vec<i64> = (0..24).collect();
+        for (k, (_, v)) in t1.iter().enumerate() {
+            let id = uuid_of(v);
+            r.on_write(&format!("{REPORT}{id}/User/1"), &report(&all), &[], 0, 10.0 + k as f64).unwrap();
+            let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&all), &[], 0, 10.5 + k as f64).unwrap();
+            assert_eq!(status(&v), 1);
+        }
+        assert!(!r.in_event());
+        // tour 2: six open, a few eliminations reported, then everyone back to the menu
+        let t2 = write_tour(&mut r, 1, "6696e", 1..=6, 100.0);
+        assert_eq!(t2.len(), 6);
+        assert!(write_tour(&mut r, 2, "6696e", 1..=6, 100.5).is_empty());
+        let id = uuid_of(&t2[0].1);
+        r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[23, 22]), &[], 0, 130.0).unwrap();
+        r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[23]), &[], 0, 131.0).unwrap();
+        assert!(r.tick(150, 150.0).is_empty(), "tour 2 is still open");
+        // tour 3: the first racer's six requests open all six (status 0), tour 2 still open (one of two moved on)
+        let t3 = write_tour(&mut r, 1, "23ece", 1..=6, 173.0);
+        assert_eq!(t3.iter().map(|(s, _)| *s).collect::<Vec<_>>(), vec![1, 2, 3, 4, 5, 6]);
+        for (_, v) in &t3 {
+            assert!(v.opened);
+            assert_eq!((status(v), v.doc.fields.get("result")), (0, Some(&Value::List(vec![]))));
+        }
+        assert!(r.tick(173, 173.2).is_empty());
+        // the second racer's: tour 2 closes at the next tick, every section a well-formed final; tour 3 stays open
+        assert!(write_tour(&mut r, 2, "23ece", 1..=6, 173.5).is_empty());
+        let closed = r.tick(174, 174.0);
+        assert_eq!(closed.len(), 6);
+        let t2_ids: HashSet<String> = t2.iter().map(|(_, v)| uuid_of(v)).collect();
+        for v in &closed {
+            assert!(t2_ids.contains(&uuid_of(v)), "only tour 2 closes");
+            well_formed_final(v);
+        }
+        assert!(r.in_event());
+        let open: Vec<&Match> = r.matches.values().filter(|m| !m.final_).collect();
+        assert_eq!(open.len(), 6);
+        assert!(open.iter().all(|m| m.tour == tour_of("Surv_3584779936_1_0_1_23ece")));
+    }
+
+    /// Live 2026-12-30, room 4728d678: tour 1's first three sections final, the last three never played; tour 2 opened
+    /// five of six. All six open now, with only one racer writing (the other never did in that room).
+    #[test]
+    fn sections_nobody_played_never_block_the_next_tour() {
+        let mut r = Referee::new("room-4728d678");
+        r.session_count = true;
+        let t1 = write_tour(&mut r, 2, "cb3c3", 1..=6, 0.0);
+        write_tour(&mut r, 1, "cb3c3", 1..=6, 0.4);
+        let all: Vec<i64> = (0..24).collect();
+        for (k, (_, v)) in t1.iter().take(3).enumerate() {
+            let id = uuid_of(v);
+            r.on_write(&format!("{REPORT}{id}/User/1"), &report(&all), &[], 0, 100.0 * (k + 1) as f64).unwrap();
+            let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&all), &[], 0, 100.0 * (k + 1) as f64 + 1.0).unwrap();
+            assert_eq!(status(&v), 1);
+        }
+        let t2 = write_tour(&mut r, 2, "bd576", 1..=6, 397.0);
+        assert_eq!(t2.len(), 6);
+        assert!(t2.iter().all(|(_, v)| v.opened && status(v) == 0));
+        // one racer of two moved on: tour 1's sections stay open (one device never closes what others may play)
+        assert!(r.tick(398, 398.0).is_empty());
+        // the room empties: everything still open is final and well-formed, as live
+        let mut finals = r.retire(1, 440, 440.0);
+        finals.extend(r.retire(2, 440, 440.0));
+        let last: HashMap<String, Verdict> = finals.into_iter().map(|v| (uuid_of(&v), v)).collect();
+        assert_eq!(last.len(), 9);
+        last.values().for_each(well_formed_final);
+    }
+
+    /// The cap as a backstop. A stale tour only racer 3 wrote (nobody else moves on from it) and the tour being played
+    /// (racers 1 and 2) hold 12; a new tour from racer 1 alone opens four sections, then the cap closes the oldest
+    /// stale sections for its last two, never one of the tour being played.
+    #[test]
+    fn the_cap_closes_the_oldest_stale_section_never_the_tour_being_played() {
+        let mut r = Referee::new("room-cap");
+        r.session_count = true;
+        let stale = write_tour(&mut r, 3, "aaaaa", 1..=6, 0.0);
+        let played = write_tour(&mut r, 1, "bbbbb", 1..=6, 10.0);
+        write_tour(&mut r, 2, "bbbbb", 1..=6, 10.5);
+        assert_eq!((stale.len(), played.len()), (6, 6));
+        assert!(r.tick(11, 11.0).is_empty(), "racer 3 never moved on");
+        let incoming = write_tour(&mut r, 1, "ccccc", 1..=6, 20.0);
+        assert_eq!(incoming.len(), 6, "every section of the incoming tour opens");
+        assert!(incoming.iter().all(|(_, v)| v.opened && status(v) == 0));
+        let closed = r.tick(21, 21.0);
+        let names: BTreeSet<String> = closed.iter().map(uuid_of).collect();
+        assert_eq!(names, BTreeSet::from([&stale[0].1, &stale[1].1].map(uuid_of)), "the two oldest stale sections, by key");
+        closed.iter().for_each(well_formed_final);
+        assert_eq!(r.matches.values().filter(|m| m.tour == tour_of("Surv_3584779936_1_0_1_bbbbb") && !m.final_).count(), 6,
+                   "the tour being played stays open");
+    }
+
+    /// Nothing closable (only the tour being played and the incoming one are open): refused, and the tour being
+    /// played keeps every section.
+    #[test]
+    fn the_cap_refuses_rather_than_close_the_tour_being_played() {
+        let mut r = Referee::new("room-full");
+        write_tour(&mut r, 1, "bbbbb", 1..=6, 0.0);
+        write_tour(&mut r, 2, "bbbbb", 1..=6, 0.5);
+        // racer 3 writes ten sections of one tour (no game does): 16 open, then the eleventh has no room
+        let flood = write_tour(&mut r, 3, "fffff", 1..=11, 10.0);
+        assert_eq!(flood.len(), 10);
+        assert!(r.tick(11, 11.0).is_empty());
+        assert_eq!(r.matches.values().filter(|m| m.tour == tour_of("Surv_3584779936_1_0_1_bbbbb") && !m.final_).count(), 6);
     }
 }
