@@ -302,6 +302,12 @@ class Game(unittest.TestCase):
             self.assertGreater(now, at, name)
             at = now
 
+    def test_an_update_compiles_what_changed(self):
+        """make.py dates every source file 1970: a sync that keeps that date hides a changed file from ninja."""
+        sh = (HERE.parent.parent / "build/build.sh").read_text(encoding="utf-8")
+        self.assertIn("SYNC=(rsync -a --checksum --no-times --delete)", sh)
+        self.assertNotIn("\nrsync ", sh)
+
     def test_tools(self):
         t = json.loads((HERE.parent / "tools.json").read_text(encoding="utf-8"))
         image = (HERE.parent / "image/make_image.sh").read_text(encoding="utf-8")

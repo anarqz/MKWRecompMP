@@ -10,6 +10,7 @@ A release for the PS5. Not required: servers keep `min_mod_version = "2.1.4"`. T
 - **PS5: `ps5_texfree`, `ps5_heapfree` and the two heap censuses work on game 1.9.0** (#49). They knew only 1.8.0's addresses and did nothing there. Still off by default.
 - **PS5: `ps5/build/package-exfat.sh`** (#51) makes the package as an exFAT image, by hand after `build.sh`, for a console where ShadowMountPlus can't mount the `.ffpkg`. The installer still makes and sends the `.ffpkg` alone.
 - **PS5: `ps5/README.md` has settings for when the game runs out of memory** (#52), and what `ps5_swap` can do on a slow SSD.
+- **PS5 installer: an update compiles the PS5 files that changed** (`build.sh`). Its source is all dated 1970, and the sync kept that date, so ninja took a changed file of `ps5/port` for an old one and the package kept the old code. No release was hit: `ps5/port` had not changed since 2.1.1, and the mod's own files are compiled again for each version. Files are now compared by content, and a changed one gets the date of now.
 - Server: npln c1dcd3f logs what a player seated during a match finds, and how fast its first docs arrive. Logging only.
 
 ## 2.1.7 — 2026-12-30

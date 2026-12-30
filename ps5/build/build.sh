@@ -43,11 +43,14 @@ VERSION=$(tr -d '\r\n' < "$ROOT/VERSION")
 export MKWMP_BUILD_VERSION=$VERSION                   # the version the title reports
 
 # The tree to $WORK (port/, ps5/ and mkwmp/, the mod); files gone from it go, what was built and the game's files stay
+# By content, and a file that changed gets the date of now: the installer's source is all dated 1970 (make.py), and with
+# that date kept ninja took a changed file for an old one and left it out of an update.
 echo "==> sync"
 mkdir -p "$WORK/port" "$WORK/ps5" "$WORK/mkwmp"
-rsync -a --delete --exclude '/build/' --exclude '/game/' --exclude '/scratchpad/' "$ROOT/ps5/port/" "$WORK/port/"
-rsync -a --delete --exclude '/port/' --exclude '/installer/' "$ROOT/ps5/" "$WORK/ps5/"
-rsync -a --delete --exclude 'build/' --exclude 'target/' --exclude '.git' --exclude '/ps5/' "$ROOT/" "$WORK/mkwmp/"
+SYNC=(rsync -a --checksum --no-times --delete)
+"${SYNC[@]}" --exclude '/build/' --exclude '/game/' --exclude '/scratchpad/' "$ROOT/ps5/port/" "$WORK/port/"
+"${SYNC[@]}" --exclude '/port/' --exclude '/installer/' "$ROOT/ps5/" "$WORK/ps5/"
+"${SYNC[@]}" --exclude 'build/' --exclude 'target/' --exclude '.git' --exclude '/ps5/' "$ROOT/" "$WORK/mkwmp/"
 find "$WORK/ps5" -type f \( -name '*.sh' -o -name '*.ld' -o -name '*.ini.ps5' \) -exec sed -i 's/\r$//' {} +
 
 if [[ -z $READY ]]; then
