@@ -17,6 +17,7 @@
 #include "cfg.h"
 #include "fs.h"
 #include "gfx.h"
+#include "hacks.h"
 #include "nvn_api.h"
 #include "vk.h"
 #include "platform/platform.h"
@@ -418,6 +419,8 @@ void rt_boot(void) {
     if (rt_game()->npatch_sets) race_scene_init(rt_game()->patch_page);   // after seqwatch: it reads those slots
     if (rt_game()->npatch_sets) scene_order_init(rt_game()->patch_page);
     if (rt_game()->npatch_sets) lod_distance_init(rt_game()->patch_page);   // (MKWMP, mkw-recomp b8fcff96)
+    race_hacks_init();     // (MKWMP, mkw-recomp e51b0c90) core/hacks/race.c: before hostfn_seal
+    keep_players_init();   // (MKWMP, mkw-recomp 0609eaba) core/hacks/keep_players.c: after race_scene_init, before hostfn_seal
     impcensus_init();
     cb_addr[0] = hostfn_register("<rtld loader_ready>", cb_loader_ready);
     cb_addr[1] = hostfn_register("<rtld module_inits>", cb_module_inits);

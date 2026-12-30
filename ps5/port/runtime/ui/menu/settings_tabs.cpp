@@ -536,16 +536,12 @@ static void tab_hacks(float scale) {
     opt_begin("##hacks", scale);
     opt_text(UI_MENU_HACKS_WARNING, true);
     // the first four values; "until" is the run scripts' (core/hacks/turbo.c)
-#ifdef __PROSPERO__   // (2026-11-19) hold and toggle are the F2 key's: off and on only, no key named
-    {
-        static const char *const vals[] = {"off", "on"};
-        const char *names[2] = {menu_text(UI_MENU_OFF), menu_text(UI_MENU_ON)};
-        locked_next();   // (MKWMP) as the other turbo row
-        opt_choice_list("MKWMP_TURBO", UI_MENU_TURBO, vals, names, 2, UI_MENU_TURBO_DESC_PS5);
-    }
-#else
     static const UiTextId turbo[] = {UI_MENU_OFF, UI_MENU_TURBO_HOLD, UI_MENU_TURBO_TOGGLE, UI_MENU_ON};
     locked_next();
+#ifdef __PROSPERO__   // (2026-11-19) the description names no F2; (MKWMP, mkw-recomp ab8ba75f) hold and toggle are back,
+                      // with L3 + R2 (the controller shortcuts' row below)
+    opt_choice("MKWMP_TURBO", UI_MENU_TURBO, turbo, 4, UI_MENU_TURBO_DESC_PS5);
+#else
     opt_choice("MKWMP_TURBO", UI_MENU_TURBO, turbo, 4, UI_MENU_TURBO_DESC);
 #endif
     locked_next();
@@ -555,12 +551,35 @@ static void tab_hacks(float scale) {
     row_set_or_not("MKWMP_SEED", UI_MENU_SEED, UI_MENU_SEED_DESC, "1");
     opt_toggle("MKWMP_HIDE_FREE_MAP", UI_MENU_HIDE_FREE_MAP, UI_MENU_HIDE_FREE_MAP_DESC);   // (MKWMP, mkw-recomp 4f3f135f)
     opt_toggle("MKWMP_UNLOCK_ALL", UI_MENU_UNLOCK_ALL, UI_MENU_UNLOCK_ALL_DESC);
+    opt_toggle("MKWMP_KEEP_PLAYERS", UI_MENU_KEEP_PLAYERS, UI_MENU_KEEP_PLAYERS_DESC);   // (MKWMP, mkw-recomp c0923754)
     static const UiTextId quick[] = {UI_MENU_OFF, UI_MENU_QUICK_RACE_TT, UI_MENU_QUICK_RACE_GP, UI_MENU_QUICK_RACE_FREE};
     opt_choice("MKWMP_QUICK_RACE", UI_MENU_QUICK_RACE, quick, 4, UI_MENU_QUICK_RACE_DESC);
-#ifndef __PROSPERO__   // (MKWMP) removed on the PS5: F3 / F4 of a keyboard
+    // (MKWMP) the PS5 had no row here (F3 / F4 of a keyboard); (mkw-recomp ab8ba75f) L3 + L2 and L3 + R1 now
     locked_next();
     opt_toggle("MKWMP_FREEZE_KEYS", UI_MENU_FREEZE_KEYS, UI_MENU_FREEZE_KEYS_DESC);
+    // (MKWMP, mkw-recomp ab8ba75f) the hacks' keys on the controller (input/input_map.c input_hack_gate)
+    locked_next();
+#ifdef __PROSPERO__   // L3 only: the touch pad (Minus) opens this menu
+    {
+        static const char *const vals[] = {"off", "lstick"};
+        const char *names[2] = {menu_text(UI_MENU_OFF), menu_text(UI_MENU_HACK_PAD_L3)};
+        opt_choice_list("MKWMP_HACK_PAD", UI_MENU_HACK_PAD, vals, names, 2, UI_MENU_HACK_PAD_DESC_PS5);
+    }
+#else
+    static const UiTextId pad[] = {UI_MENU_OFF, UI_MENU_HACK_PAD_MINUS, UI_MENU_HACK_PAD_LSTICK};
+    opt_choice("MKWMP_HACK_PAD", UI_MENU_HACK_PAD, pad, 3, UI_MENU_HACK_PAD_DESC);
 #endif
+    // (MKWMP, mkw-recomp e51b0c90) a race's hacks: inert in a time trial, over LAN and while a plugin locks the hacks
+    locked_next();
+    opt_toggle("MKWMP_FINISH_KEY", UI_MENU_FINISH_KEY, UI_MENU_FINISH_KEY_DESC);
+    locked_next();
+    opt_slider("MKWMP_LAPS", UI_MENU_LAPS, 1, 9, UI_MENU_LAPS_DESC, 1, "%.0f");
+    static const UiTextId items[] = {UI_MENU_ITEMS_GAME, UI_MENU_ITEMS_NONE, UI_MENU_ITEMS_MUSHROOMS, UI_MENU_ITEMS_SHELLS,
+                                     UI_MENU_ITEMS_RANDOM};
+    locked_next();
+    opt_choice("MKWMP_ITEMS", UI_MENU_ITEMS, items, 5, UI_MENU_ITEMS_DESC);
+    locked_next();
+    opt_toggle("MKWMP_HUD_KEY", UI_MENU_HUD_KEY, UI_MENU_HUD_KEY_DESC);
     row_gp_course();   // (MKWMP, mkw-recomp 0b5ee7e1, 1d7743ad: the first course, the first race, the credits)
     opt_slider("MKWMP_GP_RACE", UI_MENU_GP_RACE, 1, 4, UI_MENU_GP_RACE_DESC, 1, "%.0f");
     opt_toggle("MKWMP_SHOW_CREDITS", UI_MENU_SHOW_CREDITS, UI_MENU_SHOW_CREDITS_DESC);

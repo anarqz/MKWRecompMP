@@ -10,9 +10,9 @@ is best effort: its addresses come along when upstream gives them, and only 1.9.
 ## 0.1.28 → 0.1.29
 
 Every one of the range's 101 commits (`v0.1.28..v0.1.29`, the merge a7dc0715 included) is triaged below; the round is
-in progress, batch by batch (batches 1, 2 and 3a done; 3b, 4 and 5 to do), and the Status column says where each taken commit stands. Taken work that needs code from
+in progress, batch by batch (batches 1, 2, 3a and 3b done; 4 and 5 to do), and the Status column says where each taken commit stands. Taken work that needs code from
 before 0.1.28 brings it along, marked "backfill" in its batch: 14fe63bb, ab16be09 and 10cb8b17 (ancestors of v0.1.28)
-in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f and 0609eaba for batch 3b.
+in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f (0.1.19), 0609eaba and c0923754 (0.1.28) in batch 3b.
 
 ### Triage
 
@@ -70,7 +70,7 @@ in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f and 0
 | 20eca344 | fix(hacks): the first course of each cup is chosen by its name on the start screen too | Taken | done, batch 3a |
 | 08f01788 | fix(tests): a C++ cut without the STL takes the C headers, or it fails on Windows | Left out: Windows test fix | - |
 | 1fa6b017 | docs(logic-hz): read batch e3 | Left out: logic-hz reading notes | - |
-| e51b0c90 | feat(hacks): finish the race, hide the HUD, the laps and the items of a race | Taken | to do, batch 3b |
+| e51b0c90 | feat(hacks): finish the race, hide the HUD, the laps and the items of a race | Taken | done, batch 3b |
 | 42e7ec86 | docs(logic-hz): read batch d07 | Left out: logic-hz reading notes | - |
 | 5f489de7 | docs(logic-hz): read batch d08 | Left out: logic-hz reading notes | - |
 | 99ddad35 | docs(logic-hz): read batch d09 | Left out: logic-hz reading notes | - |
@@ -235,3 +235,42 @@ Left out:
 
 Not seen yet: none of this has run on the console. To check there: the credits after a cup below 60 fps (no silences),
 a cup started at race 4 and on another course, the minimap gone, and `dynamic` in a race of one and of four.
+### Batch 3b: the race's hacks, the controller pairs, players 2 to 4 (30/12/2026)
+
+Two patch sets at the end of the port's 1.8.0 and 1.9.0 tables, in upstream's order: `racehacks` (4 sites, on) and
+`hidehud` (1 site, off until F7 hides the HUD). That makes 16 sets, `RT_MAX_PATCH_SETS` exactly: the next batch that
+brings a set has to raise the limit (`core/boot/gamelib.h`, which the game code's id hashes). gen.py checked the 5 new
+sites against the 1.9.0 game (gen 31 s). Their hosts take the free 0xbc0-0xbe0 of the patch page.
+
+Taken:
+
+| Upstream | What | Where |
+|---|---|---|
+| e51b0c90 | Four Hacks rows, 1.8.0 and 1.9.0: finish the race (`MKWMP_FINISH_KEY`, F6, `ctl finish`), its laps (`MKWMP_LAPS`, 1-9 on a course of 3), the items (`MKWMP_ITEMS`), and hide the HUD (`MKWMP_HUD_KEY`, F7, `ctl hud`). As upstream: `hacks_apply()` is `!hacks_locked() && !MKWMP_LAN && !race_scene_time_trial()`, `hide_hud` shows the HUD under the lock, the input pairs listen to nothing under it, and the four rows are greyed with `locked_next`. Without the page marks of the laps and the roulette's mask (`mem_mark`; batch 4 brings page marks, and they come back then) | `core/hacks/race.c`, `hide_hud.c` (new), `version.c`, `version.h`, `boot.c`, `patches.c`, `nvn_api_obj.c`, `ctl.c`, `cfg.c`, `settings_tabs.cpp`, the tables |
+| e51b0c90: `ui_layout_name` | hide_hud.c finds its layouts by name: upstream's signature code of the screen-edge HUD (`hud_layout_sig`) and only the 25 layouts hide_hud.c names (22 hidden, the world map and the two pause menus), the same in 1.8.0 and 1.9.0 and none sharing a signature with another layout. No screen-edge HUD | `core/boot/hud_layouts.c` (new), `host.h` |
+| ab8ba75f (backfill from 0.1.19), e51b0c90 | The hacks' keys on the controller (`MKWMP_HACK_PAD`, Hacks tab): the modifier with ZR turbo, ZL freeze, R one frame, X finish, L the HUD, each only while its hack is on; the pair never reaches the game, the modifier alone does. On the PS5 the modifier is L3 only (`off|lstick`, default `lstick`): Minus is the touch pad, which opens the menu by itself, and the row names the DualSense's R2, L2, R1 (two PS5 texts made from upstream's translations by those names). L3 + R3 stays the performance overlay's. DS5Experience binds no button (its pad filter turns ZR/ZL into A/B with "R2 accelerates", after the pairs are taken). So Turbo's hold and toggle and the Freeze keys row come back on the PS5, which had dropped them for want of a key | `input/input.c`, `input.h`, `input_map.c`, `input_sdl.c`, `cfg.c`, `settings_tabs.cpp` |
+| 0609eaba (backfill from 0.1.28), c0923754 (its row, 0.1.28) | Players 2 to 4 keep their Smart Steering, Auto-Accelerate and Tilt Controls (`MKWMP_KEEP_PLAYERS`, at start; the profile's `local-players.txt`). Without 8b6c156f's benchmark | `core/hacks/keep_players.c` (new), `version.c`, `version.h`, `boot.c`, `cfg.c`, `settings_tabs.cpp` |
+| the texts of all of these | Every new menu text in the port's 20 languages from upstream's translations, and `UI_MENU_HACK_PAD_L3`, `UI_MENU_HACK_PAD_DESC_PS5` from them with ZR, ZL, R as R2, L2, R1 | `i18n/ui/*.po`, `mkw.pot`, `gfx/nvn/host/ui_text.h` |
+
+The lock in the PS5 build: MKWRecompMP's built-in plugin (`native/probe`, compiled in by `tools/build/build.py --plugin`,
+which writes `builtin_plugins.c`; `plugin.c` `load_builtin` starts it with the API table `api_template`, whose
+`.hacks_lock` is `core/hacks/lock.c` `hacks_lock`) keeps that pointer (`backend_plugin.c` `hacks_set_runtime`, as
+`hacks.c` `g_lock`), calls `g_lock(1)` going online and once a second while online (`decide_now`) and `g_lock(0)` when
+the player leaves (`hacks_offline`). Every hack of this batch reads `hacks_locked()`.
+
+Tests: `test_race_hacks.py`, `test_hide_hud.py`, `test_keep_players.py` (upstream's, MKWMP_ keys and the port's
+`sha256:` site words), `test_hud_layouts.py`, `test_hack_pairs.py` and `test_settings_hacks_lock.py`. The lock's cases:
+no finish by key or ctl, the laps back to 3 before an online race and kept there, the game's items for every choice,
+the HUD shown and F7 and `ctl hud` refused, every pair the game's, every live row greyed.
+
+Left out:
+
+| Upstream | Why |
+|---|---|
+| e51b0c90, ab8ba75f: `binds_page.cpp`'s F2-F7, `ov_probe.c`'s gate case, `tools/run/vpad.py` | The port's remapping page keeps no F keys for the hacks; the probe's case is `test_hack_pairs.py` here; no virtual pad on the PS5 |
+| e51b0c90: its README rows for `MKW_HUD_POSITION` | No screen-edge HUD in the port |
+
+To know: `native/probe/src/hacks.h` (outside ps5/, not touched) still says the PS5 port has none of these hacks; it
+counts on the runtime's lock for them, which this batch gives the PS5. Finish (X) and the HUD (L) name the game's
+buttons in their descriptions: Square and L1 on a DualSense. Not seen on the console yet: F6 or L3 + Square in a race,
+the laps, each item choice, L3 + L1 in a race and in photo mode, players 2 to 4 kept, and all of them refused online.

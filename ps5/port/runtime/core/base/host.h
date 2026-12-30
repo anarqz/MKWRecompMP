@@ -326,6 +326,7 @@ void rt_shot_request(const char *path);                    // the next presented
 void gfx_aspect_set(float a);  // gfx_present.c, from patches.c: MKWMP_ASPECT's width / height when wider than 16:9, else 0
 int ov_movie_playing(void);  // ov_codec.c: a full-screen movie (1280 wide or more) gave a frame in the last half second
 int ov_hid_players(void);    // ov_input.c: the players the controller applet last handed out, 0 before it was shown
+const char *ui_layout_name(uint64_t root);   // (MKWMP, mkw-recomp e51b0c90) hud_layouts.c: the 2D layout with this root pane, or NULL
 uint64_t frame_step_ticks(void);                           // game time since the first present in 60 Hz ticks (input scripts)
 // In-launch A/B measurement: MKWMP_AB=<seconds> splits the A/B clock (frame_ab_clock_us) into blocks of that much
 // game time in the order A B B A (repeated; B A A B with MKWMP_AB_INVERT=1); rt_ab() is 1 in the B blocks, 0 in A

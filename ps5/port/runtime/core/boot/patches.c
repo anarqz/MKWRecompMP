@@ -579,6 +579,8 @@ void rt_patch_hosts(void) {
     if (g->npatch_sets) scene_order_host(g->patch_page);
     if (g->npatch_sets) lod_distance_host(g->patch_page);   // (MKWMP, mkw-recomp b8fcff96)
     if (g->npatch_sets) movie_rate_host(g->patch_page);     // (MKWMP, mkw-recomp 52d6e80d)
+    if (g->npatch_sets) race_hacks_host(g->patch_page);     // (MKWMP, mkw-recomp e51b0c90) set racehacks: 0xbd0, 0xbe0
+    if (g->npatch_sets) hide_hud_host(g->patch_page);       // (MKWMP, mkw-recomp e51b0c90) set hidehud: 0xbc0
     if (g->npatch_sets) rt_register_host(g->patch_page + CAMERA_EVENT_HOST, host_camera_event);
     if (rt_version()->camera_service) {
         camera_absent_fn = hostfn_register("camera: absent", camera_absent);

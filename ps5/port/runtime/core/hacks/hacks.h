@@ -32,14 +32,33 @@ void freeze_present(void);               // the game's present: waits while froz
 // ---- unlock everything (unlock.c): MKWMP_UNLOCK_ALL=1 edits Play/account.sav when the game opens it
 int unlock_save(uint8_t *save, uint64_t size);  // the changes made; 0 for a save of another layout
 
+// ---- (MKWMP, mkw-recomp 0609eaba) players 2 to 4's settings page kept between starts (keep_players.c):
+// MKWMP_KEEP_PLAYERS=1
+void keep_players_init(void);              // boot.c: after race_scene_init, before hostfn_seal
+
+// ---- (MKWMP, mkw-recomp e51b0c90) a race's hacks (race.c, 1.8.0 and 1.9.0): F6 finishes it (MKWMP_FINISH_KEY=1),
+// MKWMP_LAPS=1..9 on a course of 3, MKWMP_ITEMS = game | none | mushrooms | shells | random; none in a time trial, with
+// MKWMP_LAN or while the hacks are locked
+void race_hacks_init(void);                 // boot.c: before hostfn_seal
+void race_hacks_poll(void);                 // once per game present: the key
+void race_finish(void);                     // the key's work; ctl finish
+void race_hacks_host(uint64_t patch_page);  // patches.c: the host functions of set racehacks
+
+// ---- (MKWMP, mkw-recomp e51b0c90) the race without its HUD (hide_hud.c, 1.8.0 and 1.9.0): F7 with MKWMP_HUD_KEY=1;
+// shown again, and F7 ignored, while the hacks are locked
+void hide_hud_poll(void);                   // once per game present: the key
+void hide_hud(int want);                    // 1 hides it, 0 shows it, -1 the other way: the key's work; ctl hud
+void hide_hud_host(uint64_t patch_page);    // patches.c: the host functions of set hidehud
+
 // ---- Classic Grand Prix and VS (classic.c): MKWMP_CLASSIC_GP=1 / MKWMP_CLASSIC_VS=1, every race of a Grand Prix cup / of
 // VS is laps on one course
 void classic_seen(void *p, size_t n);      // ov_zstd.c: n bytes the host zstd decoder wrote (the archive, when it is)
 void classic_poll(void);                   // menu.cpp, each frame: a setting changed, the game's copies follow
 
-// ---- the lock (lock.c, plugin API 6 hacks_lock): a plugin says the player is online; turbo, freeze and the input
-// script's playback are ignored while it holds. hacks_lock returns the MKW_HACK_* on since the start that no lock
-// takes back (the seed, the logic rate).
+// ---- the lock (lock.c, plugin API 6 hacks_lock): a plugin says the player is online; turbo, freeze, the input
+// script's playback and (MKWMP, mkw-recomp e51b0c90) the race's finish, laps, items and hidden HUD are ignored while it
+// holds, and the controller's hack pairs are the game's buttons again (input/input.c hack_listening). hacks_lock
+// returns the MKW_HACK_* on since the start that no lock takes back (the seed, the logic rate).
 int hacks_locked(void);
 int hacks_lock(int on);
 int seed_used(void);        // seed.c: a seed came from MKWMP_SEED this run

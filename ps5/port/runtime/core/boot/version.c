@@ -17,6 +17,10 @@
 //   heap libraries: the game's (pead, its heaps' layout: name at +0x20, lock flag at +0xc8) and a middleware's sead
 //   (1.0.0 main+0x15511f4, 1.8.0 main+0x1699b30, layout 8 bytes longer: a SafeString name); the game's allocator
 //   reads a heap by the first layout (s255h/s255i: a sead heap given to it crashed in main+0x247320).
+// - (MKWMP, mkw-recomp 0609eaba) players (23/12/2026): main+0x2514310 is the only function using the settings page's
+//   texts ("9222" Smart Steering, "9225" Tilt Controls, "9228" Auto-Accelerate); from it, the page's window, the function
+//   that fills its rows (main+0x242f310) and the one that writes them back (main+0x242f680), whose callers are the two
+//   node classes' message handlers. In the game, player 2's rows changed the bytes at players_at + 8 as read here.
 #include <string.h>
 
 #include "version.h"
@@ -116,6 +120,19 @@ static const RtVersion versions[] = {
         .scene_ready_last = 0x4a8,
         .lod_prepare_slot = 0x359fd50,  // (MKWMP, mkw-recomp b8fcff96) the twin of 1.9.0's below: the same code and slot
         .lod_prepare_fn = 0x230c20,     // (main+0xe669b0 sets the vtable)
+        // (MKWMP, mkw-recomp 0609eaba, e51b0c90: core/hacks/keep_players.c, race.c)
+        .players = 0x37b3858,
+        .players_at = 0xba4,           // the page's rows write there (main+0x242f680) and read there (main+0x242f310)
+        .players_set = {0x8ff170, 0x8feab0, 0x8ffd50},
+        .setting_view_slot = 0x3542bd8,
+        .setting_view_fn = 0x9a1d60,
+        .parts_select_slot = 0x353dfa8,
+        .parts_select_fn = 0xa8ea50,
+        .finish_vtables = {0x36012e0, 0x36014e0, 0x36016c8, 0x3601908},
+        .finished_fn = {0x23b5660, 0x23b5660, 0x5c1e20, 0x5c1e20},
+        .item_draw_fn = 0xa7cf90,
+        .item_give_fn = 0xa7e140,
+        .race_object = 0x37c9a30,
         .race_events = RACE_EVENTS(0x353f5c0, 0x35448c0, 0x354a5d8, 0x353b3a0, 0x353f180, 0x3539c68, 0x3539db8,
                                    0x3547698, 0x35492e8, 0x353ce78, 0x35409c8, 0x353df10, 0x3534d90, 0x353f420, 0x353aa58),
         .sdk_name_pool = 0xc26452,
@@ -172,6 +189,19 @@ static const RtVersion versions[] = {
         .scene_ready_last = 0x4a8,
         .lod_prepare_slot = 0x35d2308,  // (MKWMP, mkw-recomp b8fcff96) +0x58 of its class's vtable (main+0xe92510 sets it)
         .lod_prepare_fn = 0x22d4c0,
+        // (MKWMP, mkw-recomp 0609eaba, e51b0c90: core/hacks/keep_players.c, race.c)
+        .players = 0x37e4f70,
+        .players_at = 0xbb4,           // 1.8.0's 0xba4; the setters and the page's functions are the same code
+        .players_set = {0xdadf00, 0xdad840, 0xdaeae0},
+        .setting_view_slot = 0x3574d88,
+        .setting_view_fn = 0x9537b0,
+        .parts_select_slot = 0x356ffd0,
+        .parts_select_fn = 0xb35310,
+        .finish_vtables = {0x3633990, 0x3633b90, 0x3633d78, 0x3633fb8},   // set in main+0xbb76f0, 0xbb7210, 0xbb7120
+        .finished_fn = {0x23e3820, 0x23e3820, 0x23e76a0, 0x23e76a0},
+        .item_draw_fn = 0xae83a0,
+        .item_give_fn = 0xaeb390,
+        .race_object = 0x37fb190,
         .race_events = RACE_EVENTS(0x35715e8, 0x3576a70, 0x357c788, 0x356d3c8, 0x35711a8, 0x356bc90, 0x356bde0,
                                    0x3579848, 0x357b498, 0x356eea0, 0x3572b70, 0x356ff38, 0x3566db8, 0x3571448, 0x356ca80),
         .sdk_name_pool = 0xc26452,

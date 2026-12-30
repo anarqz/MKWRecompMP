@@ -126,6 +126,110 @@ msgid ""
 "look at a moment closely."
 msgstr "F3은 현재 프레임에서 게임을 멈추고 다시 재생하며, F4는 한 프레임씩 진행합니다. 한 순간을 자세히 볼 때 사용합니다."
 
+msgctxt "UI_MENU_KEEP_PLAYERS"
+msgid "Remember players 2 to 4"
+msgstr "플레이어 2~4 설정 기억"
+
+msgctxt "UI_MENU_KEEP_PLAYERS_DESC"
+msgid ""
+"The game keeps Smart Steering, Auto-Accelerate and Tilt Controls for player 1 only. With this, "
+"players 2 to 4 get theirs back at the next start too. Your save is not touched."
+msgstr ""
+"게임은 핸들 어시스트, 자동 액셀, 자이로를 플레이어 1의 것만 기억합니다. 이 기능을 켜면 플레이어 2~4도 다음에 시작할 때 자신의 설정을 되찾습니다. 저장 데이터는 "
+"바꾸지 않습니다."
+
+msgctxt "UI_MENU_HACK_PAD"
+msgid "Controller shortcuts"
+msgstr "컨트롤러 단축키"
+
+msgctxt "UI_MENU_HACK_PAD_DESC"
+msgid ""
+"Turbo and the freeze keys without a keyboard: hold this button and press ZR (RT) for turbo, ZL "
+"(LT) to freeze, R (RB) for one more frame. The game does not see the pair. Only while those hacks "
+"are on."
+msgstr ""
+"키보드 없이 터보와 정지 키를 씁니다. 이 버튼을 누른 채 ZR (RT)로 터보, ZL (LT)로 정지, R (RB)로 한 프레임 진행합니다. 게임은 이 조합을 받지 "
+"않습니다. 해당 기능이 켜져 있을 때만 작동합니다."
+
+msgctxt "UI_MENU_HACK_PAD_MINUS"
+msgid "Select + ZR, ZL, R"
+msgstr "Select + ZR, ZL, R"
+
+msgctxt "UI_MENU_HACK_PAD_LSTICK"
+msgid "Left stick click + ZR, ZL, R"
+msgstr "왼쪽 스틱 누르기 + ZR, ZL, R"
+
+#. (PS5)
+msgctxt "UI_MENU_HACK_PAD_L3"
+msgid "Left stick click + R2, L2, R1"
+msgstr "왼쪽 스틱 누르기 + R2, L2, R1"
+
+#. (PS5)
+msgctxt "UI_MENU_HACK_PAD_DESC_PS5"
+msgid ""
+"Turbo and the freeze keys without a keyboard: hold this button and press R2 for turbo, L2 to "
+"freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on."
+msgstr ""
+"키보드 없이 터보와 정지 키를 씁니다. 이 버튼을 누른 채 R2로 터보, L2로 정지, R1로 한 프레임 진행합니다. 게임은 이 조합을 받지 않습니다. 해당 기능이 켜져 있을 "
+"때만 작동합니다."
+
+msgctxt "UI_MENU_FINISH_KEY"
+msgid "Finish the race key"
+msgstr "레이스 끝내기 키"
+
+msgctxt "UI_MENU_FINISH_KEY_DESC"
+msgid ""
+"F6 ends the race you are in: everyone finishes in the order they are going. On the controller, "
+"the shortcuts' button and X. Not in time trials."
+msgstr "F6을 누르면 진행 중인 레이스가 끝나고 모두 현재 순위대로 골인합니다. 컨트롤러에서는 단축 버튼과 X. 타임 어택에서는 쓸 수 없습니다."
+
+msgctxt "UI_MENU_LAPS"
+msgid "Laps"
+msgstr "바퀴 수"
+
+msgctxt "UI_MENU_LAPS_DESC"
+msgid "On the courses of three laps, from the next race on. Not in time trials."
+msgstr "세 바퀴 코스에서 다음 레이스부터 적용됩니다. 타임 어택에는 적용되지 않습니다."
+
+msgctxt "UI_MENU_ITEMS"
+msgid "Items"
+msgstr "아이템"
+
+msgctxt "UI_MENU_ITEMS_DESC"
+msgid ""
+"What the item boxes give, to you and to the others. Any item: all as likely, whatever the "
+"position. Not in time trials."
+msgstr "아이템 박스에서 나오는 것(모두에게 적용). 모든 아이템: 순위와 상관없이 같은 확률로 나옵니다. 타임 어택에는 적용되지 않습니다."
+
+msgctxt "UI_MENU_ITEMS_GAME"
+msgid "As in the game"
+msgstr "게임과 같음"
+
+msgctxt "UI_MENU_ITEMS_NONE"
+msgid "None"
+msgstr "없음"
+
+msgctxt "UI_MENU_ITEMS_MUSHROOMS"
+msgid "Mushrooms only"
+msgstr "버섯만"
+
+msgctxt "UI_MENU_ITEMS_SHELLS"
+msgid "Shells only"
+msgstr "등껍질만"
+
+msgctxt "UI_MENU_ITEMS_RANDOM"
+msgid "Any item"
+msgstr "모든 아이템"
+
+msgctxt "UI_MENU_HUD_KEY"
+msgid "Hide the HUD key"
+msgstr "HUD 숨기기 키"
+
+msgctxt "UI_MENU_HUD_KEY_DESC"
+msgid ""
+"F7 hides the HUD of the race and shows it again. On the controller, the shortcuts' button and L."
+msgstr "F7을 누르면 레이스 HUD가 사라지고 다시 누르면 나타납니다. 컨트롤러에서는 단축 버튼과 L."
+
 msgctxt "UI_MENU_GP_COURSE"
 msgid "First course of each cup"
 msgstr "각 컵의 첫 코스"

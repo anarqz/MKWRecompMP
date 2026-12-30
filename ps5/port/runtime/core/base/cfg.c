@@ -65,6 +65,7 @@ static const char *const known[] = {
     "UPDATE_AS", "UPDATE_CHECK", "UPDATE_REPO", "START_SCREEN", "WINDOW_SIZE", "ZSTD_CHECK", "ZSTD_NATIVE",
     "CURVE_CHECK", "CURVE_NATIVE", "PATH_CHECK", "PATH_NATIVE",   // core/boot/curve_thin.c, path_score.c
     "HIDE_FREE_MAP", "SHOW_CREDITS", "GP_COURSE", "GP_RACE", "MOVIE_RATE_PATCH", "LOD_READ", "LOD_DYNAMIC",   // (MKWMP, mkw-recomp 0.1.29)
+    "KEEP_PLAYERS", "HACK_PAD", "FINISH_KEY", "LAPS", "ITEMS", "HUD_KEY", "RACE_HACKS_PATCH", "HIDE_HUD_PATCH",   // (MKWMP, 0.1.29 batch 3b)
 };
 
 // The mkwmp.ini section a key cfg_set may write goes to when the file lacks it (mkwmp.ini.example's sections).
@@ -97,7 +98,8 @@ static const struct { const char *key, *section; } sections[] = {
     {"TEXPRE_WB_PAUSE", "performance"},
     {"TRACE", "diagnostics"}, {"FLIGHT", "diagnostics"}, {"FLIGHT_SPIKE_MS", "diagnostics"},
     {"TURBO", "hacks"}, {"TURBO_SPEED", "hacks"}, {"SKIP_MOVIES", "hacks"}, {"SEED", "hacks"}, {"UNLOCK_ALL", "hacks"}, {"FREEZE_KEYS", "hacks"},
-    {"QUICK_RACE", "hacks"}, {"HIDE_FREE_MAP", "hacks"}, {"GP_COURSE", "hacks"}, {"GP_RACE", "hacks"}, {"SHOW_CREDITS", "hacks"}, {"CLASSIC_GP", "hacks"}, {"CLASSIC_VS", "hacks"}, {"MODS", "launcher"}, {"MODS_ACK", "launcher"}, {"MODS_PLAYED", "launcher"},
+    {"QUICK_RACE", "hacks"}, {"HIDE_FREE_MAP", "hacks"}, {"GP_COURSE", "hacks"}, {"GP_RACE", "hacks"}, {"SHOW_CREDITS", "hacks"}, {"KEEP_PLAYERS", "hacks"}, {"HACK_PAD", "hacks"},
+    {"FINISH_KEY", "hacks"}, {"LAPS", "hacks"}, {"ITEMS", "hacks"}, {"HUD_KEY", "hacks"}, {"CLASSIC_GP", "hacks"}, {"CLASSIC_VS", "hacks"}, {"MODS", "launcher"}, {"MODS_ACK", "launcher"}, {"MODS_PLAYED", "launcher"},
     {"UPDATE_CHECK", "launcher"}, {"START_SCREEN", "launcher"}, {"DISCORD", "launcher"}, {"GAME_DIR", "launcher"}, {"PLAYER", "launcher"},
     {"SHORTCUT_ASKED", "launcher"},
 };
@@ -193,6 +195,21 @@ static const CfgMeta metas[] = {
     {"GP_COURSE", "", NULL, RESTART},   // core/hacks/classic.c: the course a cup starts on (its file name)
     {"GP_RACE", "1", "1|2|3|4", RESTART},   // core/hacks/classic.c: the race of a cup it starts at
     {"SHOW_CREDITS", "0", "0|1", RESTART},   // set credits (recomp/patches-mkw*.txt): the credits after any cup
+    // (MKWMP, mkw-recomp 0609eaba, c0923754) core/hacks/keep_players.c: players 2-4's settings, kept
+    {"KEEP_PLAYERS", "0", "0|1", RESTART},
+    // (MKWMP, mkw-recomp ab8ba75f, e51b0c90) input/input_map.c input_hack_gate: the modifier of the controller's pairs for
+    // the hacks' keys (ZR, ZL, R, X, L); they act only while their hack listens, so the console's pad is unchanged by
+    // default. (ps5) The left stick click (L3) alone: Minus is the touch pad, which opens the menu by itself here.
+#ifdef __PROSPERO__
+    {"HACK_PAD", "lstick", "off|lstick", LIVE},
+#else
+    {"HACK_PAD", "minus", "off|minus|lstick", LIVE},
+#endif
+    // (MKWMP, mkw-recomp e51b0c90) none of them in a time trial, over LAN or while a plugin locks the hacks
+    {"FINISH_KEY", "0", "0|1", LIVE},   // core/hacks/race.c: F6 finishes the race
+    {"LAPS", "3", "1..9", LIVE},        // core/hacks/race.c: of a course of 3, from the next race on
+    {"ITEMS", "game", "game|none|mushrooms|shells|random", LIVE},   // core/hacks/race.c
+    {"HUD_KEY", "0", "0|1", LIVE},      // core/hacks/hide_hud.c: F7 hides the race's HUD
     {"CLASSIC_GP", "0", "0|1", LIVE},   // core/hacks/classic.c: the cups' intermissions become laps on one course
     {"CLASSIC_VS", "0", "0|1", LIVE},   // core/hacks/classic.c: VS races' routes become laps on one course
 };

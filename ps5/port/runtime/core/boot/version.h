@@ -16,6 +16,7 @@ enum { RT_RACE_ARM = 1, RT_RACE_START, RT_RACE_LEAVE, RT_RACE_FREE_ARM, RT_RACE_
 enum { RT_RACE_TT_ON = 0x10, RT_RACE_TT_OFF = 0x20, RT_RACE_TITLE = 0x40 };
 typedef struct { const char *name; uint64_t name_slot; int role; } RtRaceEvent;
 #define RT_RACE_EVENTS 16
+#define RT_FINISH_SLOTS 4   // (MKWMP, mkw-recomp e51b0c90) core/hacks/race.c
 #define RT_RACE_HOST 0xe00   // patch page offset of race_scene.c's first host function, one every 0x10 (patches.c)
 
 typedef struct {
@@ -62,6 +63,19 @@ typedef struct {
     // lod_distance.c: the vtable slot of the levels of detail's preparation, once a frame, and the method in it; 0: the
     // detail distance is only what the RomFS overlay says at start
     uint64_t lod_prepare_slot, lod_prepare_fn;
+    // (MKWMP, mkw-recomp 0609eaba) core/hacks/keep_players.c (MKWMP_KEEP_PLAYERS): the global holding the object with the
+    // local players' settings, the offset in it of their 8 bytes each, the setters (value, &player) of Smart Steering,
+    // Auto-Accelerate and Tilt Controls, and the message handlers of the two node classes with the page (vtable slot,
+    // method); 0: none
+    uint64_t players;
+    uint16_t players_at;
+    uint64_t players_set[3];
+    uint64_t setting_view_slot, setting_view_fn, parts_select_slot, parts_select_fn;
+    // (MKWMP, mkw-recomp e51b0c90) core/hacks/race.c: the vtables of the racers' finish strategies (two of the knockout,
+    // two of laps), the method each has in slot 25, the draw of a box's item, what starts its roulette, and the pointer
+    // to the race's object (its laps at +0x128); 0: none of those hacks
+    uint64_t finish_vtables[RT_FINISH_SLOTS], finished_fn[RT_FINISH_SLOTS];
+    uint64_t item_draw_fn, item_give_fn, race_object;
     RtRaceEvent race_events[RT_RACE_EVENTS];   // race_scene.c; none: 20 and 15 fps apply everywhere
     // sdk offsets: the NVN2 driver's proc table (tools/gpu/nvn2_procs.py TABLES, the same rows)
     uint64_t sdk_name_pool, sdk_name_offsets, sdk_pointers;
