@@ -259,6 +259,9 @@ impl GameRules for WorldRules {
         referee.session_count = npln_147(build);
         referee.rated = mode != self.default_room_mode();
         referee.store = Some(self.vr.clone());
+        // how races are closed (2026-12-30): MKWMP_REFEREE = old | shadow (unset) | majority
+        referee.mode = referee::Mode::parse(std::env::var("MKWMP_REFEREE").ok().as_deref());
+        referee.early_secs = referee::EARLY_SECS;
         let mut s = WorldSession::new(referee);
         s.trace = self.traces_documents(mode);
         Box::new(s)
