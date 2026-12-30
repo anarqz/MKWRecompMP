@@ -110,7 +110,10 @@ void lod_distance_host(uint64_t patch_page) { rt_register_host(patch_page + LOD_
 static void detail_reset_once(void) {
     const char *done = cfg_get("MKWMP_LOD_RESET"), *d = cfg_get("MKWMP_DETAIL_DISTANCE");
     if (done && strcmp(done, "0")) return;
-    if (d && strcmp(d, "2") && !cfg_from_env("MKWMP_DETAIL_DISTANCE")) {
+    // a value of the environment hides the ini's: no reset and no marker yet, so a stale ini value is still reset at the
+    // first start without it
+    if (cfg_from_env("MKWMP_DETAIL_DISTANCE")) return;
+    if (d && strcmp(d, "2")) {
         rt_log("detail distance: %s, never applied before this version: the console's again (once)", d);
         cfg_set("MKWMP_DETAIL_DISTANCE", "2");
     }

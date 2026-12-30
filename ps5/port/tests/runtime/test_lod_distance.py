@@ -206,7 +206,7 @@ def test_dynamic_stays_under_the_lock_on_ps5(ps5: Path) -> None:
         ("-", "-", False, "- 1 1 3 1 1"),  # nothing stored: only the marker
         ("0", "3", False, "2 1 1 3 1 1"),
         ("1", "3", False, "3 1 0 3 1 0"),  # done before: never again
-        ("-", "4", True, "4 1 1 3 1 1"),  # the environment's value is not the ini's to reset
+        ("-", "4", True, "4 - 0 3 - 0"),  # the environment's value hides the ini's: no reset, no marker, until it goes
     ],
 )
 def test_the_one_reset_of_the_detail_distance_on_ps5(ps5: Path, marker: str, detail: str, env: bool, out: str) -> None:
