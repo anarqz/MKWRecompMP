@@ -357,7 +357,7 @@ int main(void) {
     set("MKW_SEED", "7");
     CHECK(hacks_preview() == (HACK_SEED | HACK_FREE_FPS));
     set("MKW_SEED", ""), set("MKW_LOGIC_HZ", "120");
-    CHECK(hacks_preview() == 0);   // 0.1.29 ignores mkw.ini's MKW_LOGIC_HZ: no warning (the lock's refusal names it)
+    CHECK(hacks_preview() == HACK_FREE_FPS);   // 0.1.29 ignores mkw.ini's MKW_LOGIC_HZ, but the frame rate still refuses
     set("MKW_LOGIC_HZ", ""), set("MKW_FPS", "60");
     CHECK(hacks_preview() == 0);
     // refused at 144, then Frame rate set to 60 without a restart: the game still runs the rate it started with, which
@@ -372,6 +372,7 @@ int main(void) {
     // a stale logic_hz = 120 in mkw.ini (0.1.29 ignores it) with a frame rate of 144: the frame rate's words too
     set("MKW_LOGIC_HZ", "120"), set("MKW_FPS", "144");
     CHECK(hacks_scan(get) == HACK_LOGIC_HZ);
+    CHECK(hacks_preview() == HACK_FREE_FPS);   // the card warns of the frame rate beside the stale logic_hz
     g_lock_mask = 0;   // allowed once in between, so the same refusal is shown again
     CHECK(hacks_going_online() == 0);
     hacks_offline();

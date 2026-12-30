@@ -53,6 +53,13 @@ static int fps_free_asked(const char *v) {
     return n > 30 && n != 60;
 }
 
+// A free frame rate asked for, MKW_LAN off: 0.1.29's frame_logic_hz then runs 120 Hz logic (an MKW_LOGIC_HZ of mkw.ini
+// it ignores)
+static int free_fps_scan(const char *(*get)(const char *key)) {
+    char buf[64];
+    return get && !hacks_cfg_bool(get(MKWMP_CFG("LAN"))) && fps_free_asked(trimmed(get(MKWMP_CFG("FPS")), buf, sizeof buf));
+}
+
 unsigned hacks_scan(const char *(*get)(const char *key)) {
     if (!get) return 0;
     unsigned mask = 0;
@@ -65,8 +72,7 @@ unsigned hacks_scan(const char *(*get)(const char *key)) {
     if (set(get(MKWMP_CFG("INPUT_SCRIPT")))) mask |= HACK_INPUT_SCRIPT;
     const char *hz = trimmed(get(MKWMP_CFG("LOGIC_HZ")), buf, sizeof buf);
     if (*hz && strcmp(hz, "60") != 0) mask |= HACK_LOGIC_HZ;
-    else if (!hacks_cfg_bool(get(MKWMP_CFG("LAN"))) && fps_free_asked(trimmed(get(MKWMP_CFG("FPS")), buf, sizeof buf)))
-        mask |= HACK_FREE_FPS;   // 0.1.29's frame_logic_hz: 120 Hz logic for it
+    else if (free_fps_scan(get)) mask |= HACK_FREE_FPS;   // 0.1.29's frame_logic_hz: 120 Hz logic for it
     return mask;
 }
 
@@ -185,7 +191,8 @@ unsigned hacks_preview(void) {
     // There an MKW_LOGIC_HZ is no warning: 0.1.29 ignores mkw.ini's (a stale one would warn of what never refuses), and
     // one of the environment cannot be told from it; the lock's refusal names it all the same.
     const unsigned mask = !g_lock ? scanned & HACKS_BLOCKING
-                          : scanned & (HACK_SEED | (g_free_fps ? HACK_FREE_FPS : (unsigned)HACK_LOGIC_HZ));
+                          : g_free_fps ? (scanned & HACK_SEED) | (free_fps_scan(g_rt.cfg_get) ? (unsigned)HACK_FREE_FPS : 0u)
+                                       : scanned & (HACK_SEED | HACK_LOGIC_HZ);   // the frame rate also beside a stale mkw.ini logic_hz
     if (mask) g_preview_said = 1;   // the card may show it: cleared at the next allowed going online
     return mask;
 }
