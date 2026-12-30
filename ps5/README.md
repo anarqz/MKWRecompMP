@@ -56,7 +56,13 @@ On Ubuntu 24.04 as root (WSL is fine), once: `bash ps5/build/toolchain.sh` (abou
 
     bash ps5/build/build.sh "/path/to/your game.nup"        # -> /work/out/PPSA99180.ffpkg
 
-It copies the tree to `/work` and makes again only what changed. The installer, on Windows (Python 3.10 or newer; with WSL and podman in it for the `.AppImage`):
+If ShadowMountPlus cannot mount the `.ffpkg` (seen on FW 14.00: `nmount` "Invalid argument"), make an exFAT image of the same
+contents after the build, and put it in `/data/homebrew/` in place of the `.ffpkg`. The installer does not make or send this one:
+
+    apt-get install exfatprogs exfat-fuse
+    bash ps5/build/package-exfat.sh                         # -> /work/out/PPSA99180.exfat
+
+`build.sh` copies the tree to `/work` and makes again only what changed. The installer, on Windows (Python 3.10 or newer; with WSL and podman in it for the `.AppImage`):
 
     pip install pyinstaller backports.zstd
     python -m unittest discover ps5/installer/tests         # against a stand-in PS5, no console needed
