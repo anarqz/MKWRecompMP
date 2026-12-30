@@ -13,7 +13,7 @@
   "row.rumble": "Vibração nos embates e fora da pista",
   "row.rumble.desc": "O comando vibra com mais força quando és atingido ou sais da pista.",
   "row.speaker_all": "Todos os sons no altifalante do comando",
-  "row.speaker_all.desc": "Reproduz a música, as vozes e os efeitos do jogo a partir do comando em vez da televisão, em mono e sem os ecos. As caixas de itens e os itens estão incluídos.",
+  "row.speaker_all.desc": "Reproduz a música, as vozes e os efeitos do jogo a partir do comando em vez da televisão, em mono e sem eco. As caixas de itens e os itens estão incluídos.",
   "included": "Incluído em todos os sons.",
   "row.speaker_itembox": "Caixas de itens no altifalante do comando",
   "row.speaker_itembox.desc": "Ouve cada caixa de itens a ser apanhada, tua ou de qualquer piloto, a sair do comando.",

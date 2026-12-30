@@ -71,7 +71,7 @@ int main(void) {
     CHECK(spk_soft(0.5f) == 0.5f && spk_soft(-0.75f) == -0.75f);
     CHECK(spk_soft(1.0f) > 0.75f && spk_soft(1.0f) < 1.0f && spk_soft(100.0f) < 1.0f && spk_soft(-100.0f) > -1.0f);
     CHECK(spk_soft(0.7501f) - 0.75f < 0.001f && spk_soft(2.0f) > spk_soft(1.0f));
-    CHECK(spk_soft(__builtin_nanf("")) == 0.0f);
+    CHECK(spk_soft(__builtin_nanf("")) == 0.0f); CHECK(spk_soft(__builtin_inff()) == 1.0f && spk_soft(-__builtin_inff()) == -1.0f);
     float hot[2] = {4.0f, -0.2f};
     spk_soften(hot, 2, SPK_ALL_GAIN);
     CHECK(hot[0] < 1.0f && hot[0] > 0.75f && hot[1] == -0.1f);
