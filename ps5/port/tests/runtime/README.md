@@ -39,6 +39,13 @@ Pieces of `runtime/` built alone: audio, controllers, memory caps, settings and 
 | `test_vk_exec_rt.py` | Which targets count as recently rendered, so that a draw may be skipped while its pipeline builds, and an sRGB or UNORM descriptor's own view format (`gfx/vk/exec/vk_exec_rt.c`) |
 | `test_vk_mem_upload_oom.py` | A staging buffer that finds memory full waits for no lock whose holder waits for it (`vk_mem_upload.c`, `vk_sync.c`, `vk_mem_log.c`, `vk_texture.c`), the locks scripted |
 | `test_vk_texture.py` | sRGB and UNORM descriptors of one address share one image, and which entry a slot shows (`gfx/vk/tex/vk_texture.c`, `vk_tex_alias.c`, `vk_tex_slots.c`) |
+| `test_race_scene.py` | (mkw-recomp 0.1.29) Whether somebody is driving, from the sequence nodes (`core/boot/race_scene.c` whole, `version.c`'s table): free roam from the title menu (IntoRace2 alone), by its own node, a Grand Prix from its countdown, the course on screen at the standings, the time trial from its menu to the title |
+| `test_input_script_until.py` | (mkw-recomp 0.1.29) A press script's `until <node>` and `<every>` (`input/input_script.c`): a hold ends at its phase, one not begun never does, the pulse only on untimed lines, every quick race line parses |
+| `test_vk_usnap_collect.py` | (mkw-recomp 0.1.29) The uniform snapshot keeps each range once (`gfx/vk/mem/vk_usnap.c` `collect_add`, `MKWMP_USNAP_DEDUP`), nothing remembered from the submission before, the same set past the table's size |
+| `test_vk_exec_cb_scratch.py` | (mkw-recomp 0.1.29) The draws' transient buffers require coherent memory (`gfx/vk/exec/vk_exec_cb.c` `scratch`) |
+| `test_glyphs.py` | (mkw-recomp 0.1.29) The button icon sheet is drawn off the render path (`ui/glyphs/glyphs.c`): a change starts a thread, the old icons stay until its picture is whole, the upload only copies it |
+| `test_dispatch_uncalled.py` | (mkw-recomp 0.1.29) The patch page's hooks a test run never called (`cpu/dispatch.c` `rt_host_uncalled`) |
+| `test_seqwatch_objects.py` | (mkw-recomp 0.1.29) `MKWMP_FN_WATCH` names every object past the function's line limit (`core/diag/seqwatch.c` `fn_new_object`) |
 
 C sources the tests here build with the compiler at hand and run:
 

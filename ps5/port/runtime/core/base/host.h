@@ -312,6 +312,10 @@ void rt_patches_init(void);                                // after ldr_load: sw
 void rt_patch_hosts(void);                                 // before the dispatch table: the host entry points the
                                                            // patch page holds (hostfn_seal)
 void rt_patch_switch(int set, int on);                     // at run time (live settings): each site takes the new code
+void rt_patch_report(void);                                // the hooks of the patch page the run never called, to the log
+// dispatch.c: how many of the host functions registered in [lo, hi) the game never called, listed in out as
+// " +<offset> exe+<function>". Not in runtime/cpu/dispatch.h: a change there recompiles every player's game code
+int rt_host_uncalled(uint64_t lo, uint64_t hi, char *out, size_t size);
                                                            // the next time it runs
 int64_t frame_step_world_us(void);                         // game time since the phase MKWMP_SEQ_UNTIL waits for, -1 before
 int64_t frame_ab_clock_us(void);                           // the A/B blocks' clock: that one, or without MKWMP_SEQ_UNTIL
@@ -381,6 +385,8 @@ void scene_order_host(uint64_t patch_page);                // scene_order.c: reg
 void scene_order_init(uint64_t patch_page);                // the haze map's draw waits for the scene block (its slot)
 int race_scene_on(void);                                   // the game is in a race (game.c: 20 and 15 fps only there)
 int race_scene_clean_take(void);                           // 1 once when a race ends or a course map/load begins
+int race_scene_course(void);       // the course is on screen: a race, its standings after the finish, free roam
+int race_scene_time_trial(void);   // between the time trial's menu and the title menu, VS or the return to the title
 // ---- boot (boot.c, main.c)
 typedef struct { const char *exefs, *romfs, *profile; int boot; double seconds; const char *shot, *gpu, *profile_base; } RtConfig;
                                                            // profile: the player's folder (core/base/players.h);

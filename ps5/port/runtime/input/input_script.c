@@ -26,13 +26,20 @@
 // A line "<node>+<ticks> ..." waits for a phase of the game instead (MKWMP_SEQ_WATCH=1, seqwatch.c): it lands <ticks>
 // after the node's first start, so a press in a menu does not depend on how long the menus before it took (turbo, loads).
 // A line that starts with "p<N> " (N 1-8) presses for player N (input_poll_player); without it, for player 1.
+// (MKWMP, mkw-recomp 14fe63bb) "<frame> <button> <hold> <every>": held, but let go for the first PULSE_TICKS of every
+// <every> ticks of <hold> (untimed lines only): a new press every <every> ticks for screens that move on with one, while
+// still held for the kart's throttle (mem6c, 24/11/2026: A pressed 6 of 90 ticks left the GP's kart standing at the start).
+// (MKWMP, mkw-recomp 9abf9323) Any line can end in "until <node>": its hold ends when that phase starts, or never begins
+// once it has.
+#define PULSE_TICKS 6
 typedef struct {
-    uint64_t at, hold;
+    uint64_t at, hold, every;
     int bit, stick, timed, player;
     int32_t x, y;
     int logged;
     char text[48], node[40];   // node: the phase it waits for, "" when none or already started
     int occ;                   // (phase 0i) the node's start it waits for: 1 the first (as before), n the n-th ("Node*n+")
+    char until[40];            // the phase that ends its hold, "" for none
 } ScriptEv;
 static const struct { const char *name; int bit; } script_buttons[] = {
     {"A", B_A}, {"B", B_B}, {"X", B_X}, {"Y", B_Y}, {"LCLICK", B_STICK_L}, {"RCLICK", B_STICK_R}, {"L", B_L}, {"R", B_R},
@@ -50,7 +57,15 @@ static int script_parse(char *line, int ln, ScriptEv *out) {
     int player = 0;
     if (line[0] == 'p' && line[1] >= '1' && line[1] <= '0' + INPUT_MAX_PLAYERS && line[2] == ' ')
         player = line[1] - '1', line += 3;
-    char name[32], node[40] = "";
+    char name[32], node[40] = "", until[40] = "";
+    char *u = strstr(line, " until ");
+    if (u) {
+        if (sscanf(u + 7, "%39[A-Za-z0-9_]", until) != 1) {
+            rt_log("input: script line %d: until needs a phase", ln);
+            return -1;
+        }
+        *u = 0;
+    }
     double at;
     int off = 0, timed = line[0] == '@', skip = timed;
     int occ = 1;
@@ -76,10 +91,13 @@ static int script_parse(char *line, int ln, ScriptEv *out) {
         for (size_t i = 0; i < sizeof script_buttons / sizeof *script_buttons; i++)
             if (!strcmp(name, script_buttons[i].name)) e.bit = script_buttons[i].bit;
         if (e.bit < 0) { rt_log("input: script line %d: unknown button %s", ln, name); return -1; }
-        if (sscanf(line + off, "%lf", &c) == 1 && c > 0) e.hold = (uint64_t)(c * unit + 0.5);
+        int n = sscanf(line + off, "%lf %ld", &c, &a);
+        if (n >= 1 && c > 0) e.hold = (uint64_t)(c * unit + 0.5);
+        if (n == 2 && a > PULSE_TICKS && !timed) e.every = (uint64_t)a;   // a press every <a> ticks while held
         snprintf(e.text, sizeof e.text, "%s%s", who, name);
     }
     snprintf(e.node, sizeof e.node, "%s", node);
+    snprintf(e.until, sizeof e.until, "%s", until);
     e.occ = occ;
     *out = e;
     return 1;
@@ -103,6 +121,12 @@ void input_script_phase(const char *node) {
         if (script_ev[i].node[0] && !strcmp(script_ev[i].node, node) &&
             (script_ev[i].occ ? script_ev[i].occ : 1) == count)   // 0: MKWMP_QUICK_RACE's events, the first start
             script_ev[i].at += now, script_ev[i].node[0] = 0;
+    for (int i = 0; i < script_n; i++) {   // the holds that end at this phase
+        ScriptEv *e = &script_ev[i];
+        if (e->timed || strcmp(e->until, node)) continue;
+        if (e->node[0] || e->at >= now) e->hold = 0;   // not begun: it never does
+        else if (e->hold > now - e->at) e->hold = now - e->at;
+    }
     plat_mutex_unlock(&script_lock);
 }
 
@@ -125,20 +149,25 @@ static void script_add(const ScriptEv *e) {
 // after it, so this A and Main's overlap into one press: tt180-std and tt180-pre took the same menus to ReadyRace.
 static const char *const quick_tt[] = {
     "TitleWait+40 A 6",       "TitleMenuMain+40 A 6",     "TitleMenuMain+160 DOWN 6", "TitleMenuMain+190 DOWN 6",
-    "TitleMenuMain+230 A 6",  "PartsSelectEx+60 A 6",     "PartsSelectEx+180 A 6",    "VSStageSelect+60 A 6",
-    "MenuTimeAttackPre+60 A 6", "MenuTimeAttackMain+60 A 6", "SimpleConfirm+40 A 6",
+    "TitleMenuMain+230 A 6",  "PartsSelectEx+60 A 6",     "PartsSelectEx+180 A 4320000 90 until VSStageSelect",
+    "VSStageSelect+60 A 6",   "MenuTimeAttackPre+60 A 6", "MenuTimeAttackMain+60 A 6", "SimpleConfirm+40 A 6",
 };
 // gp: GrandprixListup takes the cup and then its start; a third A there lands on SimpleConfirm or later when the second
 // already went on. IntoRace2 starts the course's flyover, which A skips (a press, not a hold: four of them, 3 s apart). The race
 // needs no A: Smart Steering and Auto-Accelerate (the game's own options, kept in the save) drive the kart, as they
 // cannot in a time trial; without them A held after the flyover keeps the kart moving, into the walls.
 // Steam Deck, 14/11/2026 (1.8.0): A pressed every 1.5 s reached the race (gp1); these are the presses that landed.
+// (MKWMP, mkw-recomp ddec3500, #1463) The ticks run with the turbo and a screen's load does not: at 3.4x the second A
+// of the karts came before they took it, and the run stayed there. So the last A of a screen is pressed again until the
+// next one starts.
 static const char *const quick_gp[] = {
     "TitleWait+40 A 6",         "TitleMenuMain+40 A 6",     "TitleMenuMain+230 A 6",   "PartsSelectEx+60 A 6",
-    "PartsSelectEx+180 A 6",    "GrandprixListup+60 A 6",   "GrandprixListup+150 A 6", "GrandprixListup+240 A 6",
-    "SimpleConfirm+40 A 6",     "IntoRace2+120 A 6",        "IntoRace2+300 A 6",       "IntoRace2+480 A 6",
-    "IntoRace2+660 A 6",        "IntoRace2+800 A 4320000",
+    "PartsSelectEx+180 A 4320000 90 until GrandprixListup", "GrandprixListup+60 A 6", "GrandprixListup+150 A 6",
+    "GrandprixListup+240 A 4320000 90 until IntoRace2",     "SimpleConfirm+40 A 6",     "IntoRace2+120 A 6",
+    "IntoRace2+300 A 6",        "IntoRace2+480 A 6",        "IntoRace2+660 A 6",        "IntoRace2+800 A 4320000 90",
 };
+// The last line holds A and lets it go for 0.1 s every 1.5 s to the end: phase lines fire on a node's first start
+// only, and a held A never leaves the race results (mem6b, 24/11/2026).
 static const char *const quick_free[] = {"TitleWait+40 A 6", "TitleMenuMain+60 PLUS 6"};
 
 static void script_load_quick(const char *mode) {
@@ -217,6 +246,7 @@ static void script_apply_locked(uint64_t *b, int32_t sl[2], int32_t sr[2], int p
             if (e->timed) rt_log("input: script frame %llu at %.1f ms: %s", (unsigned long long)fr, w / 1000.0, e->text);
             else rt_log("input: script frame %llu tick %llu: %s", (unsigned long long)fr, (unsigned long long)tick, e->text);
         }
+        if (e->every && (now - e->at) % e->every < PULSE_TICKS) continue;   // the short release, then held again
         if (e->stick) { int32_t *s = e->stick == 1 ? sl : sr; s[0] = e->x; s[1] = e->y; }
         else *b |= 1ull << e->bit;
     }

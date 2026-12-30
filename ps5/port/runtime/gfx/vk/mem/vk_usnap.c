@@ -116,6 +116,25 @@ static void arena_done(void *arg) {   // completion thread: the GPU has read it
     plat_mutex_unlock(&free_lock);
 }
 
+// (MKWMP, mkw-recomp 47f805bb, #1420) MKWMP_USNAP_DEDUP (default 1; "ab"; 0: every binding kept, as before, to measure):
+// a range already in v is not added again. A four-player race submission binds ~39,000 ranges that are ~3,200 regions,
+// and every copy went through the radix sort and the merge (upstream: the sort 0.65 ms, 0.1 without the copies, Ryzen 5
+// 5600X). The table holds where in v a range of that hash went last and is checked against v itself, so nothing has to
+// be cleared between submissions; a range it lost is only added twice.
+#define SEEN_BITS 12
+static void collect_add(RngVec *v, uint64_t addr, uint64_t size) {
+    static _Thread_local uint32_t seen[1 << SEEN_BITS];
+    static int mode = -1;
+    if (!addr || !size) return;
+    if (mode < 0) mode = rt_knob("USNAP_DEDUP", "1");
+    uint64_t lo = addr & ~(uint64_t)(ALIGN - 1), hi = addr + (size < MAX_RANGE ? size : MAX_RANGE);
+    uint32_t *at = &seen[(lo / ALIGN ^ hi << 20) * 0x9E3779B97F4A7C15ull >> (64 - SEEN_BITS)];
+    if (*at < (uint32_t)v->n && v->r[*at].lo == lo && v->r[*at].hi == hi && RT_KNOB_ON(mode)) return;
+    if (v->n == v->cap) v->r = grow(v->r, &v->cap, sizeof *v->r);
+    *at = (uint32_t)v->n;
+    v->r[v->n++] = (Rng){lo, hi};
+}
+
 void usnap_collect(RngVec *v, const op_hdr *h, int depth) {
     for (;;) {
         if (h->size < sizeof *h || (h->size & 7) || h->op >= OP_COUNT_)
@@ -129,11 +148,7 @@ void usnap_collect(RngVec *v, const op_hdr *h, int depth) {
         if (h->op == OP_CALL && depth < CALL_DEPTH) usnap_collect(v, nvn_op_first(((const p_jump *)a)->target), depth + 1);
         if (h->op == OP_BIND_UBO) {
             const p_bind_buf *b = a;
-            if (b->addr && b->size) {
-                if (v->n == v->cap) v->r = grow(v->r, &v->cap, sizeof *v->r);
-                uint64_t n = b->size < MAX_RANGE ? b->size : MAX_RANGE;
-                v->r[v->n++] = (Rng){b->addr & ~(uint64_t)(ALIGN - 1), b->addr + n};
-            }
+            collect_add(v, b->addr, b->size);
         }
         h = nvn_op_next(h);
     }
@@ -262,7 +277,7 @@ static void cmp_note(uint64_t lo, uint64_t n, const uint8_t *took) {
 // from the start of the submission's replay). The sorted ranges are cut where no range overlaps the cut, so each slice
 // merges alone; offsets are summed in slice order after, so the regions are the serial merge's.
 #define SLICES 16
-#define SLICE_MIN 1024   // ranges a slice takes at least
+#define SLICE_MIN 256   // ranges a slice takes at least (1024 while the copies of a range were kept; mkw-recomp 47f805bb)
 typedef struct { int from, to, n, cap; Reg *reg; uint64_t bytes, refused, inflight, base; } Slice;
 static Slice SL[SLICES];
 
@@ -355,11 +370,7 @@ static void collect_upto(RngVec *v, const op_hdr *h, int depth, int *left) {
         if (h->op == OP_CALL && depth < CALL_DEPTH) collect_upto(v, nvn_op_first(((const p_jump *)a)->target), depth + 1, left);
         if (h->op == OP_BIND_UBO) {
             const p_bind_buf *b = a;
-            if (b->addr && b->size) {
-                if (v->n == v->cap) v->r = grow(v->r, &v->cap, sizeof *v->r);
-                uint64_t m = b->size < MAX_RANGE ? b->size : MAX_RANGE;
-                v->r[v->n++] = (Rng){b->addr & ~(uint64_t)(ALIGN - 1), b->addr + m};
-            }
+            collect_add(v, b->addr, b->size);
         }
         if (is_draw(h->op)) --*left;
         h = nvn_op_next(h);

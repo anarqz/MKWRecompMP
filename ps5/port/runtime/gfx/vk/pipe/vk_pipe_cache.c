@@ -198,10 +198,15 @@ VkPipelineCache cache_for(uint64_t h) {
     return c;
 }
 
-const void *cache_feedback(VkPipelineCreationFeedbackCreateInfo *ci, VkPipelineCreationFeedback *fb, const void *next) {
+// (MKWMP, mkw-recomp 5a4273fe, #1406) The count of stages and an array for them: Mali's driver (r44p1) writes one a stage
+// whatever the count says, through the null pointer that went with 0.
+const void *cache_feedback(VkPipelineCreationFeedbackCreateInfo *ci, VkPipelineCreationFeedback *fb, const void *next,
+                           uint32_t stages) {
+    static _Thread_local VkPipelineCreationFeedback per[8];
     memset(fb, 0, sizeof *fb);
     *ci = (VkPipelineCreationFeedbackCreateInfo){.sType = VK_STRUCTURE_TYPE_PIPELINE_CREATION_FEEDBACK_CREATE_INFO,
-                                                 .pNext = next, .pPipelineCreationFeedback = fb};
+                                                 .pNext = next, .pPipelineCreationFeedback = fb,
+                                                 .pipelineStageCreationFeedbackCount = stages, .pPipelineStageCreationFeedbacks = per};
     return ci;
 }
 

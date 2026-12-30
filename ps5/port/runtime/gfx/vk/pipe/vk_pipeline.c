@@ -763,7 +763,7 @@ static VkPipeline create_mesh(const VkPipeState *s, const GKey *k, const Layout 
                                        .pDynamicState = &dy, .layout = l->layout};
     VkPipelineCreationFeedbackCreateInfo fci;
     VkPipelineCreationFeedback fb;
-    pi.pNext = cache_feedback(&fci, &fb, pi.pNext);
+    pi.pNext = cache_feedback(&fci, &fb, pi.pNext, pi.stageCount);
     uint64_t cid = cache_id_gkey(k);
     VkPipelineCache pc = cache_for(cid);
     uint64_t p0 = perf_begin();
@@ -1035,7 +1035,7 @@ VkPipeline create_graphics(const VkPipeState *s, const GKey *k, const Layout *l,
     if (vk_ctx()->has_exec_stats && cfg_get("MKWMP_SPEC_ISA")) pi.flags |= VK_PIPELINE_CREATE_CAPTURE_INTERNAL_REPRESENTATIONS_BIT_KHR;
     VkPipelineCreationFeedbackCreateInfo fci;
     VkPipelineCreationFeedback fb;
-    pi.pNext = cache_feedback(&fci, &fb, pi.pNext);
+    pi.pNext = cache_feedback(&fci, &fb, pi.pNext, pi.stageCount);
     uint64_t cid = cache_id_gkey(k);
     VkPipelineCache pc = cache_for(cid);
     uint64_t p0 = perf_begin();
