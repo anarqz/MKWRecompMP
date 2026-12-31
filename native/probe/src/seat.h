@@ -33,7 +33,9 @@ void seat_parse(int http_status, const char *body, SeatReply *out);
 
 // The room as the lobby numbers it, when a seat reply carries the optional object
 //   "room": {"lobby": "<lobby uuid>", "ussid": 3, "ussids": [3, 5, 12], "at": <ms since 1970>}   ("room": null: none)
-// (lobby NULL: in none). ussids is ascending (the first is the mesh host); at is when the lobby reported the room (0
+// (lobby NULL: in none). ussids is in join order, so the first is the mesh host, the game's own host (lowest upcsid).
+// Seat servers before npln-protocol 314f925 (2026-12-31) sent them ascending, so the first was only the lowest ussid,
+// not the host. at is when the lobby reported the room (0
 // when a launcher before it leaves it out). The loader sets the sink (probe.c: breadcrumbs.h's crumb_room, for the crash
 // record); seat_parse_room reads a reply body and calls it, and does nothing for a reply without the key.
 typedef void (*SeatRoomSink)(const char *lobby, uint32_t ussid, const uint32_t *ussids, int n, uint64_t at);

@@ -61,7 +61,8 @@ typedef struct {
     char lobby[40];                  // the lobby's UUID as the server prints it; "" = in no room
     uint32_t ussid;                  // this player's
     int n;                           // ussids in the room, this player's among them
-    uint32_t ussids[CRUMB_ROOM_MAX]; // ascending, as the seat server sends them: the first is the mesh host
+    uint32_t ussids[CRUMB_ROOM_MAX]; // in join order, as the seat server sends them: the first is the mesh host
+                                     // (ascending before npln-protocol 314f925: the first was then the lowest ussid)
     uint64_t ms;                     // plat_ms() when it was last told
     uint64_t at;                     // when the lobby reported it, ms since 1970 (the seat server's "at"); 0 = not said
     // When this player was first told this lobby, and the room then. Kept while the lobby stays, and across replies

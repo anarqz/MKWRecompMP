@@ -109,7 +109,7 @@ static CrumbRoom g_entry;
 static uint64_t g_gone_ms;
 
 int crumb_room_host(const CrumbRoom *room) {
-    return room->n > 0 && room->ussid && room->ussids[0] == room->ussid;   // ussids ascending: the first hosts the mesh
+    return room->n > 0 && room->ussid && room->ussids[0] == room->ussid;   // ussids in join order: the first hosts the mesh
 }
 
 const char *crumb_room_list(const CrumbRoom *room, char *out, size_t cap) {
