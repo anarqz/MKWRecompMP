@@ -1,3 +1,27 @@
+**MKWRecompMP 2.1.12**: detail distance is the same for everyone online, and the PS5 keeps more memory free in long sessions.
+
+**Playing online (Windows and Linux)**
+
+- **Detail distance is normal while you're online.** If you set **Graphics › Detail distance** to something other than normal, yourself or with a Quality preset like High or Ultra, it's set to normal when you go online and goes back to your choice when you leave. "Dynamic" stays as it is. The Quality row says Custom while you're online. If the game closes while you're online, your choice comes back at the next start. The PS5 already does this.
+
+**PS5**
+
+- **More free memory in long sessions.** The game's memory is packed more tightly as you play, so long sessions are less likely to run low. Thanks to DrFedarov, who tested it on a PS5. If you see problems, `MKWMP_PS5_COMPACT_PART=0` turns it off.
+
+**Servers**
+
+- **Fairer race results and clearer reports, for people who run their own server.** The server zip has three referee and lobby fixes:
+  - a public lobby now decides whether a match is a race, a battle or a Knockout, instead of the first player's game, and in a friend room most players decide;
+  - more leftover matches are closed when players leave;
+  - the room's players are listed in join order, so error reports name the real host.
+  - Races close the same way as before unless you turn on majority placing (`MKWMP_REFEREE`). The official server doesn't run these yet.
+
+**Updating**
+
+- **Not required.** 2.1.4 to 2.1.11 keep playing online, in the same lobbies.
+- **PS5 players**: make the game again with the new `MKWRecompMP-PS5-Setup` from this release. Press **Skip** on the game step: your game file stays as it is.
+
+---
 **MKWRecompMP 2.1.11**: the PS5 version catches up with mkw-recomp 0.1.29, and the DualSense can play every sound.
 
 **PS5**

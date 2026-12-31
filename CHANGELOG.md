@@ -2,6 +2,29 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.1.12 — 2026-12-31
+
+Not required: servers keep `min_mod_version = "2.1.4"`. None of it has run in the game, on a console or on the official server yet.
+
+- **PC: detail distance held at the console's while online** (0f45e43e, `native/probe/src/hacks.c`). mkw-recomp 0.1.28 made `MKW_DETAIL_DISTANCE` live (1.8.0 and 1.9.0), and its lock leaves it alone. A fixed value scales all 20 distance readers, and nothing proves them all draw-only.
+  - Going online, and in every watch tick, a fixed value other than 2 is kept and the Graphics row set to 2 with `settings_set`: again every 5 ticks while it doesn't follow, with a warning after 3 tries. `dynamic` stays.
+  - A Quality preset picked online is kept and held the same way. `dynamic` picked online is the player's choice.
+  - Leaving online, or a refusal that ends the session, sets the kept value again. The kept value is also in the mod setting `detail_held`, so after a game that ended online the next start puts it back (`hacks_detail_recover`).
+  - Only from mkw-recomp 0.1.28 with game 1.8.0 or 1.9.0; not in the PS5 build, whose runtime does it itself.
+  - Show credits stays allowed on PC: it applies at start only, and only Grand Prix cups end in it (`hacks.h`).
+- **PS5: the slab compactor moves partly used units** (#50 by DrFedarov, 569952f6, `ps5_mem.c`). A 64 KiB unit with read-write pages plus reserved or closed ones can move, and its closed pages are closed again after it; a unit with a read-only page still can't. A slab that makes no progress lets the pass go on to the next, up to 8 times. A "slab slack" line once a minute.
+  - On a base PS5 (FW 14.00, 1.9.0, single-player sessions), free units stuck in slabs went from 360 MiB to 0 at about 16.5 min.
+  - On by default; `MKWMP_PS5_COMPACT_PART=0` turns it off. Not tested with 3–4 players, long sessions, other firmware or 1.8.0.
+- **Server: referee round 2** (bba806bf, `rust/rules/src/referee.rs`).
+  - The shadow line ends with "active N device(s), S seat index(es) of total T, U unmapped". `active()` is unchanged: its voters are its denominator.
+  - The supersede floor counts the roster still in the lobby.
+  - `make_room` picks before it closes, and the lobby cap may close a match whose opener left and whose in-time racers all wrote a newer tour.
+  - Refusal lines are logged once per member per minute, with a count, and the key is cut to 48 characters.
+  - `MKWMP_REFEREE` is read in any case and logged once; an unknown value says so.
+- **Server: a public lobby fixes the match's mode** (2f89f6ae). Normal24 normal, Battle24 battle, Survival24 survival, whatever the first request says: one device could call a race a battle, where majority placing never applies. A request that disagrees is logged. In a room (`Private24`, any match) the in-time writers vote, one each within `SETTLED_SECS`; the majority wins, and a tie goes to normal.
+- **Server: rooms list their members in join order** (e4a9c369: npln 03938e9, npln-protocol 314f925 `Lobby::ussids_by_join`). `seat_rooms` sorted the ussids ascending, so the seat's diag `host=`, the comm-error reports' `isHost` and the crash records' `host=` labelled the lowest ussid. The game's host is the lowest `upcsid` (join order), and they disagreed in about a third of lobbies. Now `ussids[0]` is the mesh host for every mod, old ones included. `host_by_connection` rewrites `join_seq` without moving the seats, hence the explicit sort.
+- All three server changes are shadow-safe: races close as before while `MKWMP_REFEREE` is unset.
+
 ## 2.1.11 — 2026-12-30
 
 A release for the PS5. Not required: servers keep `min_mod_version = "2.1.4"`. Nothing in it has been run on a console yet.
