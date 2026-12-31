@@ -1,3 +1,20 @@
+**MKWRecompMP 2.1.15**: your Discord profile shows what you're doing in the game.
+
+**Windows and Linux**
+
+- **A rich Discord status.** While you play, your Discord profile shows "Playing Mario Kart World" with the mod's cover, plus what you're doing right now:
+  - in the menus, or the course of your Grand Prix or Time Trial;
+  - online: your place in the queue, the lobby waiting for the next race and how full it is, the three courses on the vote, "Racing on Bowser's Castle" and "Finished 3rd on Bowser's Castle".
+- It's on by default. A switch to turn it off is coming in the next Infinity Launcher, in **Settings › General › Show what I play on Discord**.
+- It never shows a room code or another player's name.
+- If you turned on mkw-recomp's own Discord status, you may see the two take turns until mkw-recomp lets the mod replace it.
+
+**Updating**
+
+- **Not required.** 2.1.4 to 2.1.14 keep playing online, in the same lobbies.
+- **PS5**: the installer carries the newer Infinity library. Nothing else changed, and there's no Discord status on the console.
+
+---
 **MKWRecompMP 2.1.14**: CPUs in rooms should keep their real places, the start screen says where the mod's options are, and the Windows updater starts again.
 
 **Playing online**
