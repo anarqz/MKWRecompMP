@@ -526,11 +526,16 @@ RUNTIME_PIN = HERE / "runtime.pin"
 def build_updater(zig, target):
     """The mod's updater as it ships, a program of its own in the mod's folder (infinity-sdk/parts/updater), with the
     release key only: build/plugin/windows/mkwmp-updater.exe (of the window subsystem: no console flashes when the mod
-    starts it), build/plugin/linux/mkwmp-updater (static)."""
+    starts it), build/plugin/linux/mkwmp-updater (static). The Windows one carries assets/mkwmp-updater.manifest
+    (asInvoker): without it, UAC's installer detection takes a program named "updater" for an installer and refuses to
+    start it unelevated, so "Update and restart" could not start it (#44)."""
     triple, ext, link = parts.UPDATER_TARGETS[target]
     out = OUT / target / f"mkwmp-updater{ext}"
     out.parent.mkdir(parents=True, exist_ok=True)
-    run([str(c) for c in parts.updater_command(zig, out, triple, link, NAMES)])
+    resources = [HERE / "assets" / "mkwmp-updater.rc"] if target == "windows" else []
+    run([str(c) for c in [*parts.updater_command(zig, out, triple, link, NAMES), *resources]])
+    if resources and b'requestedExecutionLevel level="asInvoker"' not in out.read_bytes():
+        sys.exit(f"build_plugin.py: {out} was built without its manifest (assets/mkwmp-updater.rc)")
     print("built", out, out.stat().st_size, "bytes", flush=True)
     return out
 

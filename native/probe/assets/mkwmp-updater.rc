@@ -1,0 +1,3 @@
+// mkwmp-updater.exe's manifest (mkwmp-updater.manifest, #44): resource 1 of type 24 (RT_MANIFEST), the one Windows reads
+// when it starts the program. zig cc compiles this file with the updater's sources (build_plugin.py build_updater).
+1 24 "mkwmp-updater.manifest"

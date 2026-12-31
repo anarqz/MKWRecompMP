@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- Embedded in mkwmp-updater.exe by mkwmp-updater.rc (build_plugin.py build_updater). Windows' UAC installer detection
+     takes a program with "update" in its name and no requestedExecutionLevel for an installer, and refuses to start it
+     without elevation: the mod's CreateProcess then fails and "Update and restart" says the updater could not be started
+     (#44). asInvoker says it runs with the rights of whoever starts it, as it always has. -->
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
+</assembly>
