@@ -2507,6 +2507,42 @@ static int unit_all_rw(uint64_t ub) {
     for (uint32_t k = 0; k < UNIT / PG; k++) if (p[k] != PS_RW) return 0;
     return 1;
 }
+// (local, 2026-12-29) Phase 3 also moves a unit the game uses in part: some of its pages committed read-write, the others
+// reserved or closed (a partial decommit, a commit smaller than the unit). In a long session these held 350 MiB of slabs.
+// Not one with a read-only page: a read that faults during the move is retried for read-write pages only
+// (ps5_unit_restore_fault), so it would end the game. MKWMP_PS5_COMPACT_PART=0: whole read-write units only, as before.
+static uint64_t st_part_moved;
+static int compact_part_on(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char *cfg_get(const char *name);
+        const char *e = cfg_get("MKWMP_PS5_COMPACT_PART");
+        on = !(e && *e == '0');
+        rt_logf("ps5: partly used units move in compaction %s (MKWMP_PS5_COMPACT_PART)\n", on ? "on" : "off");
+    }
+    return on;
+}
+static int unit_no_read_only(uint64_t ub) {
+    if (!pstate || ub + UNIT > PS_LIMIT) return 0;
+    const uint8_t *p = &pstate[ub / PG];
+    for (uint32_t k = 0; k < UNIT / PG; k++) if (p[k] == PS_READ) return 0;
+    return 1;
+}
+static int unit_can_move(uint64_t ub) { return unit_all_rw(ub) || (compact_part_on() && unit_no_read_only(ub)); }
+// A moved unit mapped at its place again, its console pages without a read-write page closed as they were. The mapping
+// is made read-write with the GPU's bits and then closed, the order a first commit uses: no bits are added later.
+// Under big_lock, so the pages' states are the ones of now.
+static int unit_remap_locked(uint64_t ub, int64_t phys) {
+    if (!map_unit_fixed_locked(ub, phys, 0)) return 0;
+    if (unit_all_rw(ub) || !pstate || ub + UNIT > PS_LIMIT) return 1;
+    for (uint64_t c = ub; c < ub + UNIT; c += CPG) {
+        int open = 0;
+        for (uint64_t p = c; p < c + CPG; p += PG) open |= pstate[p / PG] == PS_RW;
+        if (!open) (void)sceKernelMprotect((void *)(uintptr_t)c, CPG, 0);
+    }
+    st_part_moved++;
+    return 1;
+}
 
 // (memory roadmap, phase 3b) MKWMP_PS5_SWAP_BENCH_MIB=<MiB> (0 = off): on the reclaimer's thread, before it
 // starts, write that many MiB to swap/bench.bin in the data folder (the external drive: the working directory) in
@@ -3358,6 +3394,44 @@ static void shm_probe(void) {
     close(fd);
 }
 
+// (local, 2026-12-29) Once a minute: the free units of partly used CPU slabs by what keeps the slab from being emptied
+// (the first unit found that phase 3 will not move), read only. A long session held 650 MiB of them.
+static uint64_t st_compact_failed;
+static void slab_block_census(uint32_t now) {
+    static uint32_t last;
+    if (now < last + 60u) return;
+    last = now;
+    enum { W_MOVABLE, W_NOOWNER, W_RANGE, W_PIN, W_STATE, W_RO, W_PART, W_IO, W_FULL, W_N };
+    static const char *const name[W_N] = {"movable", "no owner", "outside the heap", "GPU pin", "state", "read-only", "partly used", "I/O", "nearly full"};
+    uint32_t slabs[W_N] = {0}, units[W_N] = {0};
+    for (uint32_t i = 0; i < SLAB_MAX; i++) {
+        big_enter();
+        Slab *s = &g_slabs[i];
+        if (s->pin_only || s->size != SLAB_BYTES || !s->used || s->used >= SLAB_UNITS) { big_leave(); continue; }
+        int w = s->used > 62u ? W_FULL : W_MOVABLE;
+        for (uint64_t occ = ~s->free_mask; occ && w == W_MOVABLE; occ &= occ - 1) {
+            uint32_t su = (uint32_t)__builtin_ctzll(occ), own = g_slab_owner[i][su];
+            if (!own) { w = W_NOOWNER; break; }
+            uint32_t bidx = (own - 1u) >> 5, bu = (own - 1u) & 31u;
+            if (bidx >= BIG_CAP || big_key[bidx] <= 1) { w = W_NOOWNER; break; }
+            uint64_t bb = big_key[bidx] - 1;
+            uint8_t st = big_state[bidx][bu];
+            if (bb < 0x1030000000ull || bb >= 0x7000000000ull) w = W_RANGE;
+            else if (big_gpu_pin[bidx][bu] != 0) w = W_PIN;
+            else if (st != U_PARKED && st != U_LIVE) w = W_STATE;
+            else if (st == U_LIVE && !unit_can_move(bb + (uint64_t)bu * UNIT)) w = unit_no_read_only(bb + (uint64_t)bu * UNIT) ? W_PART : W_RO;
+            else if (st == U_LIVE && big_io[bidx][bu] > now) w = W_IO;
+        }
+        slabs[w]++, units[w] += SLAB_UNITS - s->used;
+        big_leave();
+    }
+    char line[400];
+    int n = snprintf(line, sizeof line, "ps5: slab slack t=%u (slabs/free MiB):", now);
+    for (int w = 0; w < W_N; w++) n += snprintf(line + n, sizeof line - (size_t)n, " %s %u/%u,", name[w], slabs[w], units[w] / 16u);
+    rt_logf("%s compaction failures %llu, partly used units moved %llu\n", line, (unsigned long long)st_compact_failed,
+            (unsigned long long)st_part_moved);
+}
+
 static void *ps5_reclaim_thread(void *arg) {
     (void)arg;
     alt_stack();
@@ -3525,6 +3599,12 @@ static void *ps5_reclaim_thread(void *arg) {
         // reclaimed units return to PS5 direct memory and grow largest_free_block (pin_only slabs keep GPU pins apart).
         uint32_t compact_max = urgent ? 32u : 12u;
         uint16_t max_used = urgent ? 62u : 58u;
+        // (local, 2026-12-29) a slab none of whose units could move is passed over for the rest of this pass (up to 8 of
+        // them): the pass ended there before, and the next one began with the same slab.
+        static uint8_t compact_skip[SLAB_MAX];
+        uint32_t compact_failed = 0;
+        memset(compact_skip, 0, sizeof compact_skip);
+        slab_block_census(now);
         for (uint32_t cs = 0; cs < compact_max; cs++) {
             int32_t src_si = -1;
             int64_t best_phys = INT64_MAX;
@@ -3534,6 +3614,7 @@ static void *ps5_reclaim_thread(void *arg) {
                 for (uint32_t i = 0; i < SLAB_MAX; i++) {
                     Slab *s = &g_slabs[i];
                     if (s->pin_only || s->size != SLAB_BYTES || !s->used || s->used > max_used || s->scan_pin) continue;
+                    if (compact_skip[i]) continue;
                     // Quick check: every occupied unit in this slab must be CPU-only migratable (0 GPU pins).
                     uint64_t occ = ~s->free_mask;
                     int ok_slab = 1;
@@ -3551,7 +3632,7 @@ static void *ps5_reclaim_thread(void *arg) {
                         }
                         uint8_t st = big_state[bidx][bu];
                         // p291: protect only active syscall I/O (big_io from ps5_mem_ensure_resident); never block slab compaction on fault wake cooldowns.
-                        if (st != U_PARKED && !(st == U_LIVE && unit_all_rw(bb + (uint64_t)bu * UNIT) && big_io[bidx][bu] <= now)) {
+                        if (st != U_PARKED && !(st == U_LIVE && unit_can_move(bb + (uint64_t)bu * UNIT) && big_io[bidx][bu] <= now)) {
                             ok_slab = 0; break;
                         }
                     }
@@ -3583,7 +3664,7 @@ static void *ps5_reclaim_thread(void *arg) {
                 uint64_t bb = big_key[bidx] - 1;
                 uint64_t ub = bb + (uint64_t)bu * UNIT;
                 uint8_t old_st = big_state[bidx][bu];
-                if (old_st != U_PARKED && !(old_st == U_LIVE && unit_all_rw(ub) && big_io[bidx][bu] <= now)) {
+                if (old_st != U_PARKED && !(old_st == U_LIVE && unit_can_move(ub) && big_io[bidx][bu] <= now)) {
                     big_leave();
                     break;
                 }
@@ -3616,14 +3697,14 @@ static void *ps5_reclaim_thread(void *arg) {
                 if (g_slabs[src_si].scan_pin) g_slabs[src_si].scan_pin--;
                 int was_alive = g_slabs[src_si].size != 0;
                 if (copy_ok && old_st == U_LIVE) {
-                    if (map_unit_fixed_locked(ub, new_phys, 0)) {
+                    if (unit_remap_locked(ub, new_phys)) {
                         big_unit[bidx][bu] = new_phys;
                         big_state[bidx][bu] = U_LIVE;
                         if (big_stamp[bidx][bu] < now + 5u) big_stamp[bidx][bu] = now + 5u;
                         unit_give(old_phys);
                         progressed = 1;
                     } else {
-                        (void)map_unit_fixed_locked(ub, old_phys, 0);
+                        (void)unit_remap_locked(ub, old_phys);
                         big_state[bidx][bu] = U_LIVE;
                         unit_give(new_phys);
                     }
@@ -3633,7 +3714,7 @@ static void *ps5_reclaim_thread(void *arg) {
                     unit_give(old_phys);
                     progressed = 1;
                 } else {
-                    if (old_st == U_LIVE) (void)map_unit_fixed_locked(ub, old_phys, 0);
+                    if (old_st == U_LIVE) (void)unit_remap_locked(ub, old_phys);
                     big_state[bidx][bu] = old_st;
                     unit_give(new_phys);
                 }
@@ -3642,7 +3723,10 @@ static void *ps5_reclaim_thread(void *arg) {
                 if (was_alive && !g_slabs[src_si].size) g_slabs_compacted++;
                 big_leave();
             }
-            if (!progressed) break;
+            if (!progressed) {
+                compact_skip[src_si] = 1, st_compact_failed++;
+                if (++compact_failed >= 8u) break;
+            }
             sceKernelUsleep(200);
         }
 
