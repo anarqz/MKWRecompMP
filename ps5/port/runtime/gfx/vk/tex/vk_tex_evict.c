@@ -358,7 +358,7 @@ void vk_texture_scene_clean(void) {
     VkCtx *c = vk_ctx();
     if (!c) return;
     if (!plat_rmutex_trylock(&tex_lock)) {
-        // Re-arm if tex_lock was busy on this frame so the next frame performs the cleanup.
+        race_scene_clean_again();   // tex_lock busy on this frame: the next frame performs the cleanup
         return;
     }
     uint64_t freed = 0;
