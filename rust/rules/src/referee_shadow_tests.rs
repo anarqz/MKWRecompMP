@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
-//! The referee's tests from before majority placing (5bf6932d~1), unchanged, run with [`Referee::new`]'s default
-//! [`Mode::Shadow`]: shadow closes races exactly as the old rules did.
+//! The referee's tests from before majority placing (5bf6932d~1), run with [`Referee::new`]'s default
+//! [`Mode::Shadow`]: shadow closes races exactly as the old rules did. Changed since only where a room's race waits for
+//! its CPUs (#45, [`Match::waits_for_cpus`]) and for the final line's last field.
 
     use super::*;
 
@@ -110,23 +111,27 @@
     }
 
     /// Live 2026-12-14, match 3770564897_1_0_1_ba570: ussid 8 left in the intermission, the request still said 7
-    /// players, 6 mapped. All six reported the same full list: final at once (the count is never waited for), every
-    /// unlisted slot last.
+    /// players, 6 mapped. All six reported the same full list: in a public lobby final at once (the count is never
+    /// waited for), every unlisted slot last; a room, which cannot tell that seat from a CPU, at the grace (#45).
     #[test]
     fn a_seat_counted_but_not_mapped_is_not_waited_for() {
-        let mut r = Referee::new("lobby-a");
-        let map = [(0, 3), (1, 6), (3, 9), (5, 10), (6, 11), (7, 12)];
-        let req = request(7, &map).with("mode", Value::str("normal"));
-        let id = r.on_write("docs/@@RefereeRequest/3/Request/k", &req, &[3, 6, 9, 10, 11, 12], 0, 0.0).unwrap().doc.name;
-        let id = id.rsplit('/').next().unwrap().to_owned();
-        let list = [7, 1, 5, 3, 6, 0];
-        let mut last = None;
-        for (k, u) in [3, 6, 9, 10, 11, 12].into_iter().enumerate() {
-            last = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&list), &[], k as u64 + 1, k as f64 + 1.0);
+        for public in [true, false] {
+            let mut r = Referee::new("lobby-a");
+            r.rated = public;
+            let map = [(0, 3), (1, 6), (3, 9), (5, 10), (6, 11), (7, 12)];
+            let req = request(7, &map).with("mode", Value::str("normal"));
+            let id = r.on_write("docs/@@RefereeRequest/3/Request/k", &req, &[3, 6, 9, 10, 11, 12], 0, 0.0).unwrap().doc.name;
+            let id = id.rsplit('/').next().unwrap().to_owned();
+            let list = [7, 1, 5, 3, 6, 0];
+            let mut last = None;
+            for (k, u) in [3, 6, 9, 10, 11, 12].into_iter().enumerate() {
+                last = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&list), &[], k as u64 + 1, k as f64 + 1.0);
+            }
+            let v = last.unwrap();
+            let v = if public { v } else { r.tick(11, 11.0).remove(0) };
+            assert_eq!(status(&v), 1, "public {public}");
+            assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[7, 1, 5, 3, 6, 0]));
         }
-        let v = last.unwrap();
-        assert_eq!(status(&v), 1);
-        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[7, 1, 5, 3, 6, 0]));
     }
 
     /// A split-screen seat: one ussid, two race players. Both indices are listed, waited for and placed; when the seat
@@ -472,7 +477,7 @@
         assert_eq!(status(&v), 1);
         let m = r.matches.values().next().unwrap();
         assert_eq!(m.final_line(), "referee: match k: final (normal), 24 listed, total_player_count 2, mapped 2 of 3 sent, \
-                                    2 reporter(s), 0 retired, full list");
+                                    2 reporter(s), 0 retired, full list, unmapped placed 0 of 0");
         // a short list ended by the race's deadline: every index below the count listed
         let mut r = Referee::new("lobby-l2");
         let req = request(24, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
@@ -481,7 +486,8 @@
         r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[2]), &[], 1, 1.0).unwrap();
         assert_eq!(r.tick(61, 61.0).len(), 1);
         let m = r.matches.values().next().unwrap();
-        assert!(m.final_line().ends_with("24 listed, total_player_count 24, mapped 3 of 3 sent, 1 reporter(s), 0 retired, deadline"),
+        assert!(m.final_line().ends_with("24 listed, total_player_count 24, mapped 3 of 3 sent, 1 reporter(s), 0 retired, deadline, \
+                                             unmapped placed 0 of 21"),
                 "{}", m.final_line());
     }
 
@@ -559,19 +565,29 @@
     }
 
     /// A racer the map leaves out (a CPU, or a seat no request mapped) is listed where the votes put it once a report
-    /// names it, without a seat (no rating, no vote), and is never waited for.
+    /// names it, without a seat (no rating, no vote). A public lobby never waits for one; a room, for the grace at most
+    /// (#45).
     #[test]
     fn an_unmapped_reported_racer_is_listed() {
-        let mut r = Referee::new("lobby-u2");
-        let req = request(5, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
-        let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
-        let id = id.rsplit('/').next().unwrap().to_owned();
-        let v = r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[3, 0, 4, 1]), &[], 10, 10.0).unwrap();
-        assert_eq!(status(&v), 0);
-        let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[3, 0, 4, 1]), &[], 11, 11.0).unwrap();
-        assert_eq!(status(&v), 1, "both seats listed and reported");
-        assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[3, 0, 4, 1]));
-        assert_eq!(v.doc.fields.get("ratings").and_then(Value::entries).unwrap().0.len(), 2);
+        for public in [true, false] {
+            let mut r = Referee::new("lobby-u2");
+            r.rated = public;
+            let req = request(5, &[(0, 1), (1, 2)]).with("mode", Value::str("normal"));
+            let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2], 0, 0.0).unwrap().doc.name;
+            let id = id.rsplit('/').next().unwrap().to_owned();
+            let v = r.on_write(&format!("{REPORT}{id}/User/1"), &report(&[3, 0, 4, 1]), &[], 10, 10.0).unwrap();
+            assert_eq!(status(&v), 0);
+            let v = r.on_write(&format!("{REPORT}{id}/User/2"), &report(&[3, 0, 4, 1]), &[], 11, 11.0).unwrap();
+            let v = if public {
+                assert_eq!(status(&v), 1, "both seats listed and reported");
+                v
+            } else {
+                assert_eq!(status(&v), 0, "a room: racer 2 unplaced, the grace");
+                r.tick(20, 20.0).remove(0)
+            };
+            assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[3, 0, 4, 1]), "public {public}");
+            assert_eq!(v.doc.fields.get("ratings").and_then(Value::entries).unwrap().0.len(), 2);
+        }
     }
 
     /// Every final lists all 24 slots, public or room: an index left out holds every device whose race-player mask has
@@ -591,7 +607,8 @@
             let v = r.tick(61, 61.0);
             assert_eq!(v[0].doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[2, 0, 1, 3]), "public {public}");
         }
-        // a room of 3 humans: final once they are listed, the CPUs reported in vote order, the rest by index
+        // a room of 3 humans: final once they are listed and the grace for its CPUs passed (#45), the CPUs reported in
+        // vote order, the rest by index
         let mut r = Referee::new("room-3");
         let req = request(24, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str("normal"));
         let id = r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2, 3], 0, 0.0).unwrap().doc.name;
@@ -600,7 +617,8 @@
         for u in 1..=3u32 {
             last = r.on_write(&format!("{REPORT}{id}/User/{u}"), &report(&[5, 1, 0, 9, 2]), &[], 1, 1.0 + f64::from(u));
         }
-        let v = last.unwrap();
+        assert_eq!(status(&last.unwrap()), 0, "19 CPUs unplaced: the grace");
+        let v = r.tick(12, 12.0).remove(0);
         assert_eq!(status(&v), 1);
         assert_eq!(v.doc.fields.get("result").map(Value::int_list).unwrap(), tail(&[5, 1, 0, 9, 2]));
         assert_eq!(v.doc.fields.get("ratings").and_then(Value::entries).unwrap().0.len(), 3);

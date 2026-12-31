@@ -518,8 +518,8 @@ fn friend_room_create_room_id_and_join() {
 
 /// A room race is filled with CPUs: the request counts every racer (`total_player_count` 24) but maps only the
 /// three members. Each game takes the result only once every racer is ranked, so the final lists all 24 indices:
-/// the reported ones in vote order (members and CPUs alike), then the rest, as soon as the members are listed and
-/// reported. Only the members are rated.
+/// the reported ones in vote order (members and CPUs alike), then the rest, once the members are listed and reported
+/// and the grace for the CPUs nobody listed has passed (#45). Only the members are rated.
 #[test]
 fn a_room_race_with_cpus_lists_every_racer() {
     let w = World::new(Policy::default());
@@ -561,10 +561,15 @@ fn a_room_race_with_cpus_lists_every_racer() {
     for (p, u) in ps.iter().zip(&ussids) {
         write(&w, p, &format!("docs/@@RefereeReport/{uuid}/User/{u}"), order.clone(), Some(&["result"]));
     }
-    // the members are listed and reported: final at once, the CPUs nobody saw finish listed last
+    // the members are listed and reported, 18 CPUs are not: the result waits for the lists that place them (#45)
     let c = changes(&pushes(&mut ps[0]));
     let doc = &c.iter().rev().find(|c| c.2 == result).expect("the result").3;
-    assert_eq!(doc.get("status"), Some(&Value::Int(1)), "every seat listed and reported");
+    assert_eq!(doc.get("status"), Some(&Value::Int(0)), "CPUs unplaced: the grace");
+    // none comes: final at the grace, the CPUs nobody saw finish listed last
+    w.advance(10.0);
+    let c = changes(&pushes(&mut ps[0]));
+    let doc = &c.iter().rev().find(|c| c.2 == result).expect("the result").3;
+    assert_eq!(doc.get("status"), Some(&Value::Int(1)), "every seat listed and reported, the grace passed");
     let mut want = vec![7, 1, 0, 12, 2, 3];
     want.extend((0..24).filter(|i| ![7, 1, 0, 12, 2, 3].contains(i)));
     assert_eq!(doc.get("result").map(Value::int_list).unwrap(), want);
