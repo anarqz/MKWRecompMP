@@ -322,7 +322,107 @@ static int vs_wanted(void) {
     return g_decided ? g_vs_want : 0;
 }
 
-// The switches it asked the runtime to change (bit 1 Grand Prix, 2 VS). Called with the lock held.
+// ---- The detail distance online (hacks.h): a fixed distance other than the console's is held at 2 while online and put
+// back when leaving. Shares the Classic switches' lock, settings_set, ticks and life (going online, the watch, leaving).
+static int (*g_held_get)(const char *, char *, size_t);   // hacks_set_detail: the mod's own settings
+static int (*g_held_put)(const char *, const char *);
+static char g_held[16];             // the player's distance to put back ("": none)
+static unsigned g_detail_tried_at, g_detail_tries;
+static int g_exiting;               // hacks_exit: the process goes, the queued put-back never lands
+
+void hacks_set_detail(int (*get)(const char *key, char *out, size_t cap), int (*put)(const char *key, const char *value)) {
+    classic_lock();
+    g_held_get = get;
+    g_held_put = put;
+    g_held[0] = 0, g_detail_tries = 0;
+    classic_unlock();
+}
+
+int hacks_detail_other(const char *value) {
+    char buf[32];
+    const char *v = trimmed(value, buf, sizeof buf);
+    if (!*v) return 0;   // unset: the console's
+    char *end = NULL;
+    const double d = strtod(v, &end);
+    // as 0.1.29's lod_distance.c reads it: the factor d / 2, the console's outside 0.25 to 8 ("dynamic" too, which only
+    // ever draws less, and stays)
+    return end && end != v && !*end && d / 2 >= .25 && d / 2 <= 8 && d != 2;
+}
+
+static void held_store(const char *v) {
+    snprintf(g_held, sizeof g_held, "%s", v);
+    if (g_held_put) g_held_put(HACKS_DETAIL_HELD, g_held);
+}
+
+// 1 when it asked the runtime to change the row. Called with the lock held, while online.
+static int detail_enforce_locked(int fresh) {
+    if (!g_held_put) return 0;
+    if (fresh) g_detail_tries = 0;
+    char buf[32];
+    const char *v = trimmed(g_rt.cfg_get(HACKS_DETAIL), buf, sizeof buf);
+    if (!hacks_detail_other(v)) {
+        if (*v && strcmp(v, "2") && g_held[0]) {   // the player chose "dynamic" (or what reads as the console's) online
+            mkwmp_log("hacks: detail distance %s chosen online: %s is not put back", v, g_held);
+            held_store("");
+        } else if (g_detail_tries >= LOUD_AFTER) {
+            mkwmp_log("hacks: detail distance is the console's at last");
+        }
+        g_detail_tries = 0;
+        g_detail_tried_at = g_tick - RETRY_TICKS;
+        return 0;
+    }
+    if (strcmp(g_held, v)) {   // a new value to put back: the player's from offline, or one picked online (a preset)
+        held_store(v);
+        g_detail_tries = 0;
+        mkwmp_log("hacks: detail distance %s held at the console's 2 while online", v);
+    } else if (g_detail_tries && g_tick - g_detail_tried_at < RETRY_TICKS) {
+        return 0;   // asked: give it a moment
+    }
+    g_detail_tried_at = g_tick;
+    const int r = g_set(HACKS_GRAPHICS_TAB, HACKS_DETAIL, "2");
+    if (++g_detail_tries == LOUD_AFTER)   // a queued set that never lands, or a value the environment pins
+        mkwmp_log("hacks: detail distance is still %s after %u tries%s", v, g_detail_tries, r ? " (refused by the runtime)" : "");
+    else if (r && g_detail_tries < LOUD_AFTER)
+        mkwmp_log("hacks: detail distance not set to the console's: refused by the runtime");
+    return !r;
+}
+
+// Leaving online: the player's distance back (called with the lock held). The marker goes only when the game keeps
+// running: at the process's end the queued set never lands, and the next start puts it back (hacks_detail_recover).
+static int detail_release_locked(void) {
+    if (!g_held[0] || !g_set) return 0;
+    const int r = g_set(HACKS_GRAPHICS_TAB, HACKS_DETAIL, g_held);
+    mkwmp_log("hacks: detail distance back to %s: offline%s", g_held, r ? " (refused by the runtime)" : "");
+    if (g_exiting) g_held[0] = 0;
+    else held_store("");
+    return !r;
+}
+
+void hacks_detail_recover(void) {
+    classic_lock();
+    char held[16] = "", buf[32];
+    if (!g_held_get || !g_held_put || !g_rt.cfg_get || !g_held_get(HACKS_DETAIL_HELD, held, sizeof held) || !held[0]) {
+        classic_unlock();
+        return;
+    }
+    const char *v = trimmed(g_rt.cfg_get(HACKS_DETAIL), buf, sizeof buf);
+    int changed = 0;
+    if ((!*v || !strcmp(v, "2")) && g_set && hacks_detail_other(held)) {   // still what online held it at
+        const int r = g_set(HACKS_GRAPHICS_TAB, HACKS_DETAIL, held);
+        changed = !r;
+        mkwmp_log("hacks: detail distance back to %s (the game ended while online)%s", held, r ? " (refused by the runtime)" : "");
+    }
+    g_held_put(HACKS_DETAIL_HELD, "");
+    classic_unlock();
+    if (changed && g_apply) g_apply();
+}
+
+void hacks_exit(void) {
+    g_exiting = 1;   // the detail distance's marker stays for the next start (detail_release_locked)
+    hacks_offline();
+}
+
+// The switches it asked the runtime to change (bit 1 Grand Prix, 2 VS, 4 the detail distance). Called with the lock held.
 static unsigned classic_enforce_locked(int fresh) {
     static const char *const keys[2] = {HACKS_CLASSIC_GP, HACKS_CLASSIC_VS};
     if (!g_set || !g_rt.cfg_get) return 0;
@@ -357,6 +457,7 @@ static unsigned classic_enforce_locked(int fresh) {
             if (i == 1 && want[i]) g_vs_ours = 1;
         }
     }
+    if (detail_enforce_locked(fresh)) changed |= 4;
     if (changed && g_apply) g_apply();
     return changed;
 }
@@ -374,12 +475,15 @@ static void classic_release(void) {
     classic_lock();
     g_live = 0;
     g_have_base = 0, g_decided = 0, g_vs_want = 0;
+    int changed = 0;
     if (g_vs_ours && g_set) {
         g_vs_ours = 0;
         const int r = g_set(HACKS_TAB, HACKS_CLASSIC_VS, "0");
         mkwmp_log("hacks: %s turned off: offline%s", HACKS_CLASSIC_VS, r ? " (refused by the runtime)" : "");
-        if (!r && g_apply) g_apply();
+        changed |= !r;
     }
+    changed |= detail_release_locked();
+    if (changed && g_apply) g_apply();
     classic_unlock();
 }
 

@@ -83,6 +83,19 @@ static int fake_raced(uint32_t *newest, uint32_t *pushes) {
 static void race(uint32_t course) { g_raced_ok = 1, g_raced_now = course, ++g_raced_pushes; }   // the game adds a raced course
 static void raced_unreadable(void) { g_raced_ok = 0; }
 
+// the mod's own settings: only the detail distance's marker
+static char g_held_setting[32];
+static int g_held_puts;
+static int fake_setting_get(const char *key, char *out, size_t cap) {
+    if (strcmp(key, HACKS_DETAIL_HELD)) return 0;
+    snprintf(out, cap, "%s", g_held_setting);
+    return 1;
+}
+static int fake_setting_set(const char *key, const char *value) {
+    if (!strcmp(key, HACKS_DETAIL_HELD)) snprintf(g_held_setting, sizeof g_held_setting, "%s", value), ++g_held_puts;
+    return 1;
+}
+
 int main(void) {
     // ---- the runtime's cfg-bool
     CHECK(!hacks_cfg_bool(NULL) && !hacks_cfg_bool("") && !hacks_cfg_bool("0") && !hacks_cfg_bool("off") && !hacks_cfg_bool("False"));
@@ -440,6 +453,98 @@ int main(void) {
     CHECK(hacks_going_online() == HACK_SEED && g_locked == 0);
     g_lock_mask = 0;
     hacks_set_runtime(NULL, NULL);
+
+    // ---- the detail distance online (2026-12-31): a fixed value other than the console's 2 is held at 2 and put back
+    // when leaving; "dynamic" stays
+    CHECK(hacks_detail_other("3") && hacks_detail_other("4") && hacks_detail_other("1") && hacks_detail_other("1.5"));
+    CHECK(hacks_detail_other("8") && hacks_detail_other("16") && hacks_detail_other(" 3 ") && hacks_detail_other("0.5"));
+    CHECK(!hacks_detail_other(NULL) && !hacks_detail_other("") && !hacks_detail_other("2") && !hacks_detail_other("2.0"));
+    CHECK(!hacks_detail_other("dynamic") && !hacks_detail_other("0.4") && !hacks_detail_other("17") && !hacks_detail_other("3x"));
+    set("MKW_TURBO", "off"), set("MKW_SEED", ""), set("MKW_CLASSIC_GP", "0"), set("MKW_CLASSIC_VS", "0");
+    set("MKW_DETAIL_DISTANCE", "4");
+    g_set_result = 0, g_sets = 0, g_applies = 0;
+    hacks_set_classic(fake_set, fake_apply);
+    // not set up (an older runtime, the PS5 build): left alone
+    CHECK(hacks_going_online() == 0 && g_sets == 0);
+    hacks_offline();
+    CHECK(g_sets == 0);
+    hacks_set_detail(fake_setting_get, fake_setting_set);
+    hacks_detail_recover();   // no marker: nothing
+    CHECK(g_sets == 0 && g_held_puts == 0);
+    // going online at Ultra's 4: kept, the row set to 2, applied
+    CHECK(hacks_going_online() == 0 && g_sets == 1 && g_applies == 1 && g_set_tab == HACKS_GRAPHICS_TAB);
+    CHECK(!strcmp(g_set_id, "MKW_DETAIL_DISTANCE") && !strcmp(g_set_value, "2") && !strcmp(g_held_setting, "4"));
+    CHECK(strstr(g_line, "hacks: detail distance 4 held at the console's 2 while online") == g_line);
+    for (int i = 0; i < 4; ++i) CHECK(hacks_watch() == 0 && g_sets == 1);   // queued: given a moment
+    CHECK(hacks_watch() == 0 && g_sets == 2);   // still 4 after 5 ticks: asked again
+    set("MKW_DETAIL_DISTANCE", "2");   // the frame came
+    CHECK(hacks_watch() == 0 && g_sets == 2 && !strcmp(g_held_setting, "4"));
+    // High picked online (3): kept instead, held at 2 at once
+    set("MKW_DETAIL_DISTANCE", "3");
+    CHECK(hacks_watch() == 0 && g_sets == 3 && !strcmp(g_set_value, "2") && !strcmp(g_held_setting, "3"));
+    set("MKW_DETAIL_DISTANCE", "2");
+    // leaving: the kept value back, the marker cleared
+    hacks_offline();
+    CHECK(g_sets == 4 && !strcmp(g_set_value, "3") && !g_held_setting[0] && strstr(g_line, "hacks: detail distance back to 3: offline"));
+    hacks_offline();   // once
+    CHECK(g_sets == 4);
+    // the console's, unset or "dynamic": nothing set going online or leaving
+    static const char *const kLeft[] = {"2", "", "dynamic"};
+    for (size_t i = 0; i < sizeof kLeft / sizeof kLeft[0]; ++i) {
+        set("MKW_DETAIL_DISTANCE", kLeft[i]);
+        CHECK(hacks_going_online() == 0 && hacks_watch() == 0 && g_sets == 4);
+        hacks_offline();
+        CHECK(g_sets == 4);
+    }
+    // "dynamic" picked online while 1.5 was held: the player's choice, nothing put back
+    set("MKW_DETAIL_DISTANCE", "1.5");
+    CHECK(hacks_going_online() == 0 && g_sets == 5 && !strcmp(g_held_setting, "1.5"));
+    set("MKW_DETAIL_DISTANCE", "dynamic");
+    CHECK(hacks_watch() == 0 && g_sets == 5 && !g_held_setting[0] && strstr(g_line, "dynamic chosen online: 1.5 is not put back"));
+    hacks_offline();
+    CHECK(g_sets == 5);
+    // a set that never lands (an environment's value): warned after 3 tries
+    set("MKW_DETAIL_DISTANCE", "6");
+    CHECK(hacks_going_online() == 0 && g_sets == 6);
+    for (int i = 0; i < 11; ++i) hacks_watch();
+    CHECK(g_sets == 8 && strstr(g_line, "detail distance is still 6 after 3 tries"));
+    set("MKW_DETAIL_DISTANCE", "2");
+    CHECK(hacks_watch() == 0 && strstr(g_line, "detail distance is the console's at last"));
+    hacks_offline();
+    CHECK(g_sets == 9 && !strcmp(g_set_value, "6"));
+    // a refusal while online (Turbo without the lock) ends the session: the distance goes back as when leaving
+    set("MKW_DETAIL_DISTANCE", "4");
+    CHECK(hacks_going_online() == 0 && g_sets == 10);
+    set("MKW_DETAIL_DISTANCE", "2"), set("MKW_TURBO", "4");
+    hacks_set_runtime(NULL, fake_toast);
+    CHECK(hacks_watch() == HACK_TURBO && g_sets == 11 && !strcmp(g_set_value, "4") && !g_held_setting[0]);
+    set("MKW_TURBO", "off");
+    hacks_offline();
+    CHECK(g_sets == 11);
+    // the runtime refuses the row: logged, not applied
+    set("MKW_DETAIL_DISTANCE", "3");
+    g_set_result = -1;
+    const int applies = g_applies;
+    CHECK(hacks_going_online() == 0 && g_sets == 12 && g_applies == applies && strstr(g_line, "refused by the runtime"));
+    g_set_result = 0;
+    set("MKW_DETAIL_DISTANCE", "2");
+    hacks_offline();
+    // the game ends while online (last: hacks_exit is the process's end): the marker stays, and the next start puts the
+    // distance back while the row still reads 2; a row the player changed since keeps theirs
+    set("MKW_DETAIL_DISTANCE", "4");
+    CHECK(hacks_going_online() == 0 && !strcmp(g_held_setting, "4"));
+    set("MKW_DETAIL_DISTANCE", "2");
+    hacks_exit();
+    CHECK(!strcmp(g_set_value, "4") && !strcmp(g_held_setting, "4"));
+    const int sets = g_sets;
+    hacks_set_detail(fake_setting_get, fake_setting_set);   // the next start
+    hacks_detail_recover();
+    CHECK(g_sets == sets + 1 && !strcmp(g_set_value, "4") && !g_held_setting[0] && strstr(g_line, "back to 4 (the game ended while online)"));
+    snprintf(g_held_setting, sizeof g_held_setting, "4");
+    set("MKW_DETAIL_DISTANCE", "1");
+    hacks_detail_recover();
+    CHECK(g_sets == sets + 1 && !g_held_setting[0]);
+    hacks_set_detail(NULL, NULL), hacks_set_classic(NULL, NULL), hacks_set_runtime(NULL, NULL);
 
     printf("test_hacks: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
