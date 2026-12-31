@@ -1,3 +1,21 @@
+**MKWRecompMP 2.1.14**: CPUs in rooms should keep their real places, the start screen says where the mod's options are, and the Windows updater starts again.
+
+**Playing online**
+
+- **CPUs in rooms should keep the place they earned.** When every player finished before some CPUs, those CPUs got their starting grid position as their final place. The server now gives the games up to 10 seconds to place the CPUs still driving before it closes the race. If the places still come out wrong, please tell us in issue #45.
+- The official server doesn't run this yet.
+
+**Windows and Linux**
+
+- **The start screen tells you where the options are.** mkw-recomp's default start screen can't show MKWRecompMP's options, so its Options page used to look empty. It now says to turn on the new interface in **Settings › General › Interface › New (preview)**, then open **Mods › MKWRecompMP › Options**.
+- **"Update and restart" works again on Windows PCs that blocked it.** Some PCs took the mod's updater for an installer and refused to start it without administrator rights. It now tells Windows it doesn't need them.
+
+**Updating**
+
+- **Not required.** 2.1.4 to 2.1.13 keep playing online, in the same lobbies.
+- **PS5**: nothing changed for the PS5 in this release.
+
+---
 **MKWRecompMP 2.1.13**: the PS5 version uploads textures less often, and error reports name the room's real host.
 
 **PS5**

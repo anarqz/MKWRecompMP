@@ -2,6 +2,15 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.1.14 — 2026-12-31
+
+Not required: servers keep `min_mod_version = "2.1.4"`. None of it has run in the game or on the official server yet.
+
+- **Server: a room's race waits for its CPUs before the final** (b89bab22, #45). The referee made a room's result final as soon as every member was placed and had reported, so a CPU still driving at the last human's finish, in no list yet, was placed by index: in its grid slot. Now a room's race whose `total_player_count` passes its map is not final on a complete order while those racers are unplaced: it closes once the lists place them (in the order the devices give) or after the grace (`GRACE_SECS`, 10 s), as before. A public lobby never waits. A room can't tell a CPU from a seat that left in the intermission and is still counted, so that case waits for the grace too.
+  - Unproven live: whether the games list the unfinished CPUs in that window. A waiting room logs "the seats are placed, N of M unmapped racer(s) not yet", and every final line now ends with "unmapped placed K of M".
+- **The classic start screen's Options page says where the options are** (1a0172e9, #46). mkw-recomp's default start screen shows a mod's Options page only for a plugin exporting `mkw_mod_page`, and said "it has none" for the mod, whose pages are the new interface's. The mod now exports it (`src/ui/mod_page.c`): the options are in the new interface, Settings › General › Interface › New (preview), then Mods › MKWRecompMP › Options. With no `MkwUiApi` in that process it reads the mod's catalogs itself (language, base language, `en.json`, the source's English); new keys `modpage.*` in all 14 languages. Not in the PS5 build. README and docs/MKW-RECOMP.md say the options need the new interface.
+- **Windows: the updater carries an asInvoker manifest** (7546f962, 18624c58, #44). UAC's installer detection can take a program named "updater" for an installer and refuse to start it unelevated, so "Update and restart" logged "did not start". `mkwmp-updater.exe` now carries a manifest (`native/probe/updater/`, outside `assets/`, which ships whole) and the build refuses an updater without it. Not reproduced on the PC it was built on.
+
 ## 2.1.13 — 2026-12-31
 
 Not required: servers keep `min_mod_version = "2.1.4"`. None of it has run in the game, on a console or on the official server yet.
