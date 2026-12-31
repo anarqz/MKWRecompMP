@@ -10,7 +10,7 @@ is best effort: its addresses come along when upstream gives them, and only 1.9.
 ## 0.1.28 → 0.1.29
 
 Every one of the range's 101 commits (`v0.1.28..v0.1.29`, the merge a7dc0715 included) is triaged below; the round is
-in progress, batch by batch (batches 1, 2, 3a and 3b done; 4 and 5 to do), and the Status column says where each taken commit stands. Taken work that needs code from
+in progress, batch by batch (batches 1, 2, 3a, 3b and 4 done; 5 to do), and the Status column says where each taken commit stands. Taken work that needs code from
 before 0.1.28 brings it along, marked "backfill" in its batch: 14fe63bb, ab16be09 and 10cb8b17 (ancestors of v0.1.28)
 in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f (0.1.19), 0609eaba and c0923754 (0.1.28) in batch 3b.
 
@@ -51,7 +51,7 @@ in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f (0.1.
 | 3164a8f1 | perf(vk): the replay records in chunks with a temporal upscaler on (#1409) | Left out: Temporal upscalers: not in this tree | - |
 | 844d4358 | feat(launcher): the start screen opens in fullscreen when the player left it so | Left out: Launcher, updates, PC setup | - |
 | f40e9325 | perf(vk): recording chunks are cut by cost with 12 processors too (#1421) | Left out: Chunks by cost, never taken here | - |
-| 37b3dfda | perf(recomp): one pair of page marks for a row of stores, none for the stack (#1411) | Taken | to do, batch 4 |
+| 37b3dfda | perf(recomp): one pair of page marks for a row of stores, none for the stack (#1411) | Taken | done, batch 4 |
 | 11b31d5a | fix(presence): the Discord profile no longer says "In the menus" while driving | Left out: Discord: no client on the console | - |
 | 36cdbb92 | fix(aspect): the menus' lists are cut, and their ends copied, where a wide screen draws them (#1418) | Left out: Wider than 16:9 and the screen-edge HUD: the PS5 is 16:9 | - |
 | 319fc225 | fix(tools): a run's unit has its own name, wt.py finds the main checkout, q.py takes a bare offset | Left out: Upstream's run, image and replay tools | - |
@@ -246,7 +246,7 @@ Taken:
 
 | Upstream | What | Where |
 |---|---|---|
-| e51b0c90 | Four Hacks rows, 1.8.0 and 1.9.0: finish the race (`MKWMP_FINISH_KEY`, F6, `ctl finish`), its laps (`MKWMP_LAPS`, 1-9 on a course of 3), the items (`MKWMP_ITEMS`), and hide the HUD (`MKWMP_HUD_KEY`, F7, `ctl hud`). As upstream: `hacks_apply()` is `!hacks_locked() && !MKWMP_LAN && !race_scene_time_trial()`, `hide_hud` shows the HUD under the lock, the input pairs listen to nothing under it, and the four rows are greyed with `locked_next`. Without the page marks of the laps and the roulette's mask (`mem_mark`; batch 4 brings page marks, and they come back then) | `core/hacks/race.c`, `hide_hud.c` (new), `version.c`, `version.h`, `boot.c`, `patches.c`, `nvn_api_obj.c`, `ctl.c`, `cfg.c`, `settings_tabs.cpp`, the tables |
+| e51b0c90 | Four Hacks rows, 1.8.0 and 1.9.0: finish the race (`MKWMP_FINISH_KEY`, F6, `ctl finish`), its laps (`MKWMP_LAPS`, 1-9 on a course of 3), the items (`MKWMP_ITEMS`), and hide the HUD (`MKWMP_HUD_KEY`, F7, `ctl hud`). As upstream: `hacks_apply()` is `!hacks_locked() && !MKWMP_LAN && !race_scene_time_trial()`, `hide_hud` shows the HUD under the lock, the input pairs listen to nothing under it, and the four rows are greyed with `locked_next`. Without the page marks of the laps and the roulette's mask (`mem_mark`: no GPU memory, see the fixes after this batch) | `core/hacks/race.c`, `hide_hud.c` (new), `version.c`, `version.h`, `boot.c`, `patches.c`, `nvn_api_obj.c`, `ctl.c`, `cfg.c`, `settings_tabs.cpp`, the tables |
 | e51b0c90: `ui_layout_name` | hide_hud.c finds its layouts by name: upstream's signature code of the screen-edge HUD (`hud_layout_sig`) and only the 25 layouts hide_hud.c names (22 hidden, the world map and the two pause menus), the same in 1.8.0 and 1.9.0 and none sharing a signature with another layout. No screen-edge HUD | `core/boot/hud_layouts.c` (new), `host.h` |
 | ab8ba75f (backfill from 0.1.19), e51b0c90 | The hacks' keys on the controller (`MKWMP_HACK_PAD`, Hacks tab): the modifier with ZR turbo, ZL freeze, R one frame, X finish, L the HUD, each only while its hack is on; the pair never reaches the game, the modifier alone does. On the PS5 the modifier is L3 only (`off|lstick`, default `lstick`): Minus is the touch pad, which opens the menu by itself, and the row names the DualSense's R2, L2, R1 (two PS5 texts made from upstream's translations by those names). L3 + R3 stays the performance overlay's. DS5Experience binds no button (its pad filter turns ZR/ZL into A/B with "R2 accelerates", after the pairs are taken). So Turbo's hold and toggle and the Freeze keys row come back on the PS5, which had dropped them for want of a key | `input/input.c`, `input.h`, `input_map.c`, `input_sdl.c`, `cfg.c`, `settings_tabs.cpp` |
 | 0609eaba (backfill from 0.1.28), c0923754 (its row, 0.1.28) | Players 2 to 4 keep their Smart Steering, Auto-Accelerate and Tilt Controls (`MKWMP_KEEP_PLAYERS`, at start; the profile's `local-players.txt`). Without 8b6c156f's benchmark | `core/hacks/keep_players.c` (new), `version.c`, `version.h`, `boot.c`, `cfg.c`, `settings_tabs.cpp` |
@@ -292,8 +292,10 @@ the laps, each item choice, L3 + L1 in a race and in photo mode, players 2 to 4 
   the two kinds that draw), and the end credits' set `credits` is off (`lock.c` `hacks_lock_poll`, once per present:
   nobody checked that the Knockout Tour's ceremony does not share main+0x1d5f380, and a player watching the credits
   alone after an online tour would be kicked as idle). Both come back when the lock is released. Tests for both.
-- **To bring back with batch 4's page marks:** the `mem_mark` calls left out of `movie_rate.c` (`host_movie_room`,
-  `host_credits_count`), `classic.c` `live_scan` and `race.c` (the laps and the roulette's mask).
+- **The `mem_mark` calls** left out of `movie_rate.c` (`host_movie_room`, `host_credits_count`), `classic.c`
+  `live_scan` and `race.c` (the laps and the roulette's mask) stay out: batch 4 brings no `mem_mark` (upstream's marks
+  answer all its write tracking, and its check mode wants every host write marked), and the port's soft write watch is
+  asked about GPU memory only, which none of those writes is.
 - **MKWMP_GP_RACE 3 or 4** leaves its cups' groups fewer than LIVE_MIN slots, so Classic does not switch them live,
   as upstream: harmless online, which plays no Grand Prix cups.
 ### Fixes after Fable's review of b26c9866 and 1c43ca6f (30/12/2026)
@@ -321,3 +323,26 @@ the laps, each item choice, L3 + L1 in a race and in photo mode, players 2 to 4 
 - **zh-Hant says 一幀 for "one more frame"** in that row, as its Freeze keys row does (it said 一格).
 - **`detail_reset_once` when mkwmp.ini is not written** is tested: the start plays at the console's distance, and the
   next one, finding the old file, resets and tries to save again (`test_lod_distance.py`, "unsaved").
+### Batch 4: the page marks of a row of stores (31/12/2026)
+
+The port's soft write watch (`ps5_write_watch = 1` in `mkwmp.ini.ps5`) is upstream's page marks under another name:
+every store of the game's code marks the 4 KiB pages of its first and last byte (`cpu.h` `WW_MARK` in `ST8`-`ST128`),
+and only the Vulkan back end reads the marks, for GPU memory. So upstream's merge of them applies as it is.
+
+Taken:
+
+| Upstream | What | Where |
+|---|---|---|
+| 37b3dfda | The stores through one base register in a row of plain instructions share one pair of marks, of their lowest and highest byte, set after the last of them; a store through SP, or through X29 where the function keeps it as its frame pointer, marks nothing. A row ends at a label, a patched site, a span's bounds, a control transfer, a barrier, an atomic or a store-release. `marks.py` as upstream's, with the port's `WW_MARK` (inside its atomics and `DC ZVA`) also ending a row; `RT_MARK` is the mark of one byte's page on `WW_MARK`'s table, `UST8`-`UST128` the stores without a mark | `recomp/marks.py` (new), `gen.py`, `runtime/cpu/cpu.h`, `simd.h` |
+| its test | Upstream's cases, plus the port's lifter on real words (portable SIMD, as `gen.py`'s), planned, built against `cpu.h` with the soft watch on and run on host memory; `gen.py`'s `Emitter` on a function with a loop's label and a patched site | `tests/translator/test_marks.py` |
+
+The planned stores and marks also build with the PS5 toolchain's own flags (`-Werror`). Not measured on the console:
+upstream's numbers (the marks a third of the game code's instructions, more than half its stores) are a PC's. To
+check there: the textures that change in a race (the minimap, the item roulette, the course's animated ones) still
+change, and MKWMP_WW_CHECK=1 finds no texture the watch missed.
+
+Left out:
+
+| Upstream | Why |
+|---|---|
+| 37b3dfda: its README's MKW_PAGE_MARKS=check | The port has no check mode of the marks; MKWMP_WW_CHECK=1 hashes the tracked textures instead |

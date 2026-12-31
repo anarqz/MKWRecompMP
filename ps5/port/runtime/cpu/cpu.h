@@ -113,13 +113,22 @@ __attribute__((const, always_inline)) static inline uint8_t *ww_table(void) { re
     (__atomic_store_n(&ww_table()[((uint64_t)(a) >> 12) & (WW_PAGES - 1)], 1, __ATOMIC_RELEASE),                      \
      __atomic_store_n(&ww_table()[(((uint64_t)(a) + (n) - 1) >> 12) & (WW_PAGES - 1)], 1, __ATOMIC_RELEASE))
 // (Tried 2026-11-19: the second page derived from the first, +1 when the store crosses a page: 340 MB instead of 325.)
+// The mark of one byte's page: recomp/marks.py sets two of them after a row of unmarked stores (UST*, below).
+#define RT_MARK(a) __atomic_store_n(&ww_table()[((uint64_t)(a) >> 12) & (WW_PAGES - 1)], 1, __ATOMIC_RELEASE)
 #else
 #define WW_MARK(a, n) ((void)0)
+#define RT_MARK(a) ((void)0)
 #endif
 #define ST8(a, v)  ((void)(*(u8a *)(uintptr_t)(a) = (uint8_t)(v)), WW_MARK(a, 1))
 #define ST16(a, v) ((void)(*(u16u *)(uintptr_t)(a) = (uint16_t)(v)), WW_MARK(a, 2))
 #define ST32(a, v) ((void)(*(u32u *)(uintptr_t)(a) = (uint32_t)(v)), WW_MARK(a, 4))
 #define ST64(a, v) ((void)(*(u64u *)(uintptr_t)(a) = (uint64_t)(v)), WW_MARK(a, 8))
+// (MKWMP, mkw-recomp 37b3dfda) The same stores without their marks: recomp/marks.py puts the marks of a row of them
+// after the last one (RT_MARK), and none after a store to the stack.
+#define UST8(a, v)  ((void)(*(u8a *)(uintptr_t)(a) = (uint8_t)(v)))
+#define UST16(a, v) ((void)(*(u16u *)(uintptr_t)(a) = (uint16_t)(v)))
+#define UST32(a, v) ((void)(*(u32u *)(uintptr_t)(a) = (uint32_t)(v)))
+#define UST64(a, v) ((void)(*(u64u *)(uintptr_t)(a) = (uint64_t)(v)))
 
 // ---- exclusive monitor (emulated with compare-and-swap)
 #define EXCL(N, T)                                                                         \

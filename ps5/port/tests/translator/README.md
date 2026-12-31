@@ -14,6 +14,7 @@ The shader translator (`sm86/translate`), the SPIR-V patcher and the recompiler'
 | `test_tex.py` | `TXQ` (`sm86/translate/glsl/tex.py`): it takes the texture's real type from a later read, and a multisampled texture has no levels |
 | `test_mesh_output.py` | Runs the generated mesh attribute gather on multi-tile vertex and primitive data, including sparse output locations and more than 64 triangles |
 | `test_first_store.py` | First-invocation stores in 32x1, 8x4 and 64x1 compute preambles (exit-wrapped stores and shifted local IDs), indirect scenery header resets, unsupported grid shapes and exits before the reset |
+| `test_marks.py` | (mkw-recomp 37b3dfda) The page marks of the lifted stores (`recomp/marks.py`): a row of stores through one base register marks its lowest and highest byte after its last store, a store to the stack marks nothing, a label, a patched site, an atomic or a call ends a row; random rows keep every written page marked. The port's own cases: its lifter's stores planned, built against `runtime/cpu/cpu.h` with the soft write watch on and run (heap pages marked, the stack's not), and `gen.py`'s `Emitter` emitting the plan |
 | `test_mods.py` | Code patches shipped by mods (`recomp/patches.py` `load_mods`): a mod with spans only, two mods on one address stop the generate, no `mods/` folder leaves the table as it was |
 
 C sources the tests here build with the compiler at hand and run:

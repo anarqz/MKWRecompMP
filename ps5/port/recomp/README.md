@@ -36,6 +36,7 @@ and its table).
 | `simd_c.py` | NEON/FP → C |
 | `flags.py`, `regs.py` | NZCV and the most used registers in local variables |
 | `jumptables.py` | Jump tables resolved symbolically |
+| `marks.py` | (mkw-recomp 37b3dfda) The soft write watch's page marks merged: a row of stores through one base register marks once after its last store, a store to the guest's stack marks none (`runtime/cpu/cpu.h` `UST*`, `RT_MARK`) |
 | `gen.py` | Generates the C by function, in parallel processes |
 | `layout.py` | Load addresses of the modules |
 | `patches.py` | Instruction patches by address and spin loops (`spin`) |

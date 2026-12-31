@@ -15,8 +15,9 @@
 // callers call here: the game's own draw runs, and with a choice the item is another of the chosen mask, whatever the
 // place in the race. With "none" the function above it, which starts the roulette, says that nothing was given.
 // (MKWMP, mkw-recomp e51b0c90 as of v0.1.29, MIT) as upstream's, without its page marks (mem_mark, of the laps and of the
-// roulette's mask): the port has no page marks yet (UPSTREAM.md, batch 4). The lock is the port's core/hacks/lock.c, which
-// MKWMP's built-in plugin holds while online (native/probe hacks.c through MkwPluginApi.hacks_lock).
+// roulette's mask): the port's soft write watch is asked about GPU memory only, and neither is (UPSTREAM.md, batch 4).
+// The lock is the port's core/hacks/lock.c, which MKWMP's built-in plugin holds while online (native/probe hacks.c
+// through MkwPluginApi.hacks_lock).
 #include <stdatomic.h>
 #include <string.h>
 
