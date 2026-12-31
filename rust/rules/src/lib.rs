@@ -262,6 +262,8 @@ impl GameRules for WorldRules {
         // how races are closed (2026-12-30): MKWMP_REFEREE = old | shadow (unset) | majority
         referee.mode = referee::Mode::from_env();
         referee.early_secs = referee::EARLY_SECS;
+        // a public lobby's mode fixes its matches' scope; a room's matches go by their writers (2026-12-31)
+        referee.lobby_scope = referee::scope_of_lobby(mode);
         let mut s = WorldSession::new(referee);
         s.trace = self.traces_documents(mode);
         Box::new(s)

@@ -168,6 +168,22 @@ const REFUSAL_LOG_SECS: f64 = 60.0;
 /// The most of a request key a log line carries (keys are about 25 bytes; a member writes the rest).
 const LOGGED_KEY: usize = 48;
 
+/// The rating scope a request's `mode` names ([`vr::SCOPES`]), if any.
+fn scope_of(fields: &Fields) -> Option<&'static str> {
+    fields.get("mode").and_then(Value::as_str).and_then(|m| vr::SCOPES.iter().copied().find(|s| *s == m))
+}
+
+/// The scope a public lobby's mode fixes for every match in it: `Normal24` races, `Battle24` battles, `Survival24`
+/// knockout. A room (`Private24`, whatever its matches are) fixes none.
+pub fn scope_of_lobby(mode: &str) -> Option<&'static str> {
+    match mode {
+        "Normal24" => Some("normal"),
+        "Battle24" => Some("battle"),
+        "Survival24" => Some("survival"),
+        _ => None,
+    }
+}
+
 /// `key` cut to [`LOGGED_KEY`] characters for the log.
 fn short_key(key: &str) -> String {
     let mut s: String = key.chars().take(LOGGED_KEY).collect();
@@ -277,7 +293,13 @@ struct Match {
     moved_at: Option<f64>,
     final_: bool,
     create_time: u64,
-    /// The request's `mode`, when it names a rating scope.
+    /// Each in-time writer's `mode` (the writers of [`SETTLED_SECS`]), in a match whose lobby fixes no scope: the
+    /// scope is what most of them sent ([`Match::vote_mode`]).
+    mode_votes: BTreeMap<u32, &'static str>,
+    /// The scope the lobby fixes ([`scope_of_lobby`]): no writer's `mode` changes it.
+    lobby_scope: Option<&'static str>,
+    /// The match's rating scope: the lobby's ([`scope_of_lobby`]), else what most in-time writers' requests name (the
+    /// first writer's alone at first; 2026-12-31: one device's `mode` used to decide whether majority placing applied).
     scope: Option<&'static str>,
     /// The request's `rating_enabled`.
     rating_enabled: bool,
@@ -378,6 +400,32 @@ impl Match {
             if mono - self.opened_at <= SETTLED_SECS {
                 self.settled_writers.insert(w);
             }
+        }
+    }
+
+    /// `w`'s request named `mode`: in a match whose lobby fixes no scope (a room), an in-time writer's vote, and the
+    /// scope becomes what most votes name. A tie goes to `normal` when it is one of the tied (majority placing then
+    /// applies: never fewer checks for a split), else stays as it is. A lobby's scope never moves.
+    fn vote_mode(&mut self, w: u32, mode: Option<&'static str>) {
+        let Some(mode) = mode else { return };
+        if self.lobby_scope.is_some() || !self.settled_writers.contains(&w) || self.mode_votes.contains_key(&w) {
+            return;
+        }
+        self.mode_votes.insert(w, mode);
+        let count = |s: &str| self.mode_votes.values().filter(|v| **v == s).count();
+        let top = vr::SCOPES.iter().map(|s| count(s)).max().unwrap_or(0);
+        let tied: Vec<&'static str> = vr::SCOPES.iter().copied().filter(|s| count(s) == top).collect();
+        let scope = if tied.contains(&"normal") {
+            Some("normal")
+        } else if tied.len() == 1 || !self.scope.is_some_and(|s| tied.contains(&s)) {
+            tied.first().copied()
+        } else {
+            self.scope
+        };
+        if scope != self.scope {
+            eprintln!("referee: match {}: mode {} by {} of {} in-time writer(s) (was {})", self.key, scope.unwrap_or("-"),
+                      count(scope.unwrap_or("-")), self.mode_votes.len(), self.scope.unwrap_or("-"));
+            self.scope = scope;
         }
     }
 
@@ -820,6 +868,9 @@ pub struct Referee {
     pub mode: Mode,
     /// Seconds after a race opened before majority placing places anyone: 0 here, [`EARLY_SECS`] on the server.
     pub early_secs: f64,
+    /// The scope the lobby's mode fixes for its matches ([`scope_of_lobby`]); none in a room, where the in-time
+    /// writers' requests decide.
+    pub lobby_scope: Option<&'static str>,
     matches: HashMap<String, Match>,
     answered: HashSet<String>,
     /// Tour -> when its first section opened, and the members who wrote one of its requests.
@@ -837,6 +888,7 @@ impl Referee {
             store: None,
             mode: Mode::Shadow,
             early_secs: 0.0,
+            lobby_scope: None,
             matches: HashMap::new(),
             answered: HashSet::new(),
             tours: HashMap::new(),
@@ -1019,6 +1071,9 @@ impl Referee {
             let id = Uuid::new_v5(&Uuid::NAMESPACE_URL, format!("mkwmp-referee/{}/{key}", self.salt).as_bytes());
             if let Some(m) = self.matches.get_mut(&format!("{RESULT}{id}")).filter(|m| !m.final_) {
                 m.merge_map(fields, members, writer.parse::<u32>().ok(), mono);
+                if let Ok(w) = writer.parse::<u32>() {
+                    m.vote_mode(w, scope_of(fields));
+                }
                 Self::settle(m, mono, false);   // never final here: only a report, a leave or the tick publish one
             }
             return None;
@@ -1085,6 +1140,11 @@ impl Referee {
             players.extend(members.iter().copied().take(MAX_RACE_PLAYERS));
         }
         let total = total.min(MAX_RACE_PLAYERS);
+        let asked = scope_of(fields);
+        if let Some(lobby) = self.lobby_scope.filter(|l| asked != Some(*l)) {
+            let said: String = fields.get("mode").and_then(Value::as_str).unwrap_or("-").chars().take(16).collect();
+            eprintln!("referee: match {}: the request says mode {said:?}, the lobby {lobby}: the lobby's counts", short_key(key));
+        }
         let course = match fields.get("course_id") {
             None => "none".to_owned(),
             Some(v) => v.as_int().map_or("not a number".to_owned(), |c| c.to_string()),
@@ -1136,7 +1196,9 @@ impl Referee {
             moved_at: None,
             final_: false,
             create_time: now,
-            scope: fields.get("mode").and_then(Value::as_str).and_then(|m| vr::SCOPES.iter().copied().find(|s| *s == m)),
+            mode_votes: BTreeMap::new(),
+            lobby_scope: self.lobby_scope,
+            scope: self.lobby_scope.or(asked),
             rating_enabled: fields.get("rating_enabled") == Some(&Value::Bool(true)),
             course: course_of(key, fields),
             ratings: None,
@@ -1144,6 +1206,7 @@ impl Referee {
         let mut m = m;
         if let Ok(w) = writer.parse::<u32>() {
             m.note_writer(w, members, mono);
+            m.vote_mode(w, asked);
         }
         let doc = m.document(&name, now, session_count);
         self.matches.insert(name, m);
@@ -2617,6 +2680,39 @@ mod tests {
         let closed = r.tick(51, 51.0);
         assert_eq!(closed.len(), 1);
         well_formed_final(&closed[0]);
+    }
+
+    /// A public lobby's mode fixes its matches' scope: a first writer that names its race a battle (where every
+    /// listed racer counts) changes nothing.
+    #[test]
+    fn a_public_lobby_fixes_the_mode_whatever_the_first_writer_says() {
+        let mut r = majority("lobby-normal");
+        r.lobby_scope = scope_of_lobby("Normal24");
+        let req = request(3, &[(0, 1), (1, 2), (2, 3)]);   // says "battle"
+        r.on_write("docs/@@RefereeRequest/1/Request/k", &req, &[1, 2, 3], 0, 0.0).unwrap();
+        let m = r.matches.values().next().unwrap();
+        assert_eq!((m.scope, m.is_race()), (Some("normal"), true));
+        assert_eq!((scope_of_lobby("Battle24"), scope_of_lobby("Survival24"), scope_of_lobby("Private24")),
+                   (Some("battle"), Some("survival"), None));
+    }
+
+    /// In a room (no lobby scope) the in-time writers decide: one first writer's "battle" against two "normal" is a
+    /// race; a writer past [`SETTLED_SECS`] has no vote; a writer votes once.
+    #[test]
+    fn a_room_goes_by_what_most_in_time_writers_say() {
+        let mut r = majority("room-mode");
+        let req = |mode: &str| request(3, &[(0, 1), (1, 2), (2, 3)]).with("mode", Value::str(mode));
+        r.on_write("docs/@@RefereeRequest/1/Request/k", &req("battle"), &[1, 2, 3, 4], 0, 0.0).unwrap();
+        let scope = |r: &Referee| r.matches.values().next().unwrap().scope;
+        assert_eq!(scope(&r), Some("battle"), "the first writer alone");
+        r.on_write("docs/@@RefereeRequest/2/Request/k", &req("normal"), &[1, 2, 3, 4], 0, 0.5);
+        assert_eq!(scope(&r), Some("normal"), "a tie goes to normal");
+        r.on_write("docs/@@RefereeRequest/1/Request/k", &req("battle"), &[1, 2, 3, 4], 0, 0.6);
+        assert_eq!(scope(&r), Some("normal"), "one vote a writer");
+        r.on_write("docs/@@RefereeRequest/4/Request/k", &req("battle"), &[1, 2, 3, 4], 40, 40.0);
+        assert_eq!(scope(&r), Some("normal"), "too late to vote");
+        r.on_write("docs/@@RefereeRequest/3/Request/k", &req("battle"), &[1, 2, 3, 4], 1, 1.0);
+        assert_eq!(scope(&r), Some("battle"), "two of three in-time writers");
     }
 
     /// A member's refusals: one line a minute, the count of the rest on the next; other members have their own.
