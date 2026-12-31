@@ -164,7 +164,7 @@ msgctxt "UI_MENU_HACK_PAD_DESC_PS5"
 msgid ""
 "Turbo and the freeze keys without a keyboard: hold this button and press R2 for turbo, L2 to "
 "freeze, R1 for one more frame. The game does not see the pair. Only while those hacks are on. "
-"Square finishes the race, L1 hides the HUD."
+"Square finishes the race (Triangle with the Nintendo button layout), L1 hides the HUD."
 msgstr ""
 
 msgctxt "UI_MENU_FINISH_KEY"

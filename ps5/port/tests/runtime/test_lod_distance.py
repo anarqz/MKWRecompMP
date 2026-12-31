@@ -53,7 +53,7 @@ static int race_scene_on(void) { return racing; }
 static uint64_t plat_now_ns(void) { return now += views > 2 ? 33333333 : late ? 25000000 : 16666667; }
 static int ov_hid_players(void) { return views; }   // the controller applet's last players
 // (ps5) the hacks' lock, and the settings detail_reset_once reads and writes
-static int locked, saved, from_env;
+static int locked, saved, from_env, save_fails;
 static const char *marker, *detail;
 static int hacks_locked(void) { return locked; }
 static const char *cfg_get(const char *n) { return !strcmp(n, "MKWMP_LOD_RESET") ? marker : !strcmp(n, "MKWMP_DETAIL_DISTANCE") ? detail : NULL; }
@@ -62,7 +62,7 @@ static void cfg_set(const char *n, const char *v) {
     if (!strcmp(n, "MKWMP_LOD_RESET")) marker = v;
 }
 static int cfg_from_env(const char *n) { return from_env && !strcmp(n, "MKWMP_DETAIL_DISTANCE"); }
-static int cfg_save(void) { return ++saved; }
+static int cfg_save(void) { return ++saved, !save_fails; }   // saved counts the attempts
 static void rt_log(const char *f, ...) { (void)f; }
 static void rt_register_host(uint64_t a, void (*fn)(Cpu *)) { host = a - PAGE < 0x1000 ? fn : NULL; }
 static void rt_call(Cpu *c, uint64_t fn, int n, ...) {
@@ -101,6 +101,15 @@ int main(int argc, char **argv) {
             lod_distance_init(PAGE);
             printf("%s %s %d ", detail ? detail : "-", marker ? marker : "-", saved);
             if (!run) detail = "3";   // the player chooses 1.5x after the reset
+        }
+        return 0;
+    }
+    if (argc > 3 && !strcmp(argv[1], "unsaved")) {   // (ps5) mkwmp.ini not written: each start reads what it held before
+        save_fails = 1;
+        for (int run = 0; run < 2; run++) {
+            marker = strcmp(argv[2], "-") ? argv[2] : NULL, detail = strcmp(argv[3], "-") ? argv[3] : NULL;
+            lod_distance_init(PAGE);
+            printf("%s %s %d ", detail ? detail : "-", marker ? marker : "-", saved);
         }
         return 0;
     }
@@ -213,6 +222,13 @@ def test_the_one_reset_of_the_detail_distance_on_ps5(ps5: Path, marker: str, det
     # on 1.9.0 the setting never applied before 2.1.11: nobody loses a choice they could see (coordinator, 30/12/2026)
     args = ["reset", marker, detail] + (["env"] if env else [])
     assert srccut.run(ps5, *args).stdout.split() == out.split()
+
+
+@pytest.mark.parametrize(("marker", "detail", "out"), [("-", "3", "2 1 1 2 1 2"), ("-", "-", "- 1 1 - 1 2")])
+def test_an_unsaved_reset_runs_again_at_the_next_start_on_ps5(ps5: Path, marker: str, detail: str, out: str) -> None:
+    # cfg_save fails: this start still plays at the console's distance, and the next one, finding the old mkwmp.ini,
+    # resets and tries to save again (its marker was never written)
+    assert srccut.run(ps5, "unsaved", marker, detail).stdout.split() == out.split()
 
 
 def test_no_reset_on_pc(exe: Path) -> None:

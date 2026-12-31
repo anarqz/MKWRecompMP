@@ -314,3 +314,10 @@ the laps, each item choice, L3 + L1 in a race and in photo mode, players 2 to 4 
   through an "until" phase that comes before that start, so if that phase never comes again it holds (and pulses)
   for its whole length. Telling "this until belongs to the line's cup" from "an earlier one" needs the until phase's
   occurrence too (`until Node*n`): not small, and no script in ps5/ uses `*n` (only the tests).
+### Nits left by that review (31/12/2026)
+
+- **The shortcuts' row names Triangle too** (`UI_MENU_HACK_PAD_DESC_PS5`): "Square finishes the race (Triangle with the
+  Nintendo button layout)", as the Finish row says, in the 20 languages with each one's own words from that row.
+- **zh-Hant says 一幀 for "one more frame"** in that row, as its Freeze keys row does (it said 一格).
+- **`detail_reset_once` when mkwmp.ini is not written** is tested: the start plays at the console's distance, and the
+  next one, finding the old file, resets and tries to save again (`test_lod_distance.py`, "unsaved").
