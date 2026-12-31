@@ -5,6 +5,7 @@
 #include "guesthook.h"
 #include "log.h"
 #include "plat.h"
+#include "presence_feed.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -292,6 +293,9 @@ static void hook_vote(Cpu *c) {
     if (a && ours(node, a->vc_vtable)) {
         Cpu was = *c;
         int hold = before_vote(c, a, node, plat_ms()) == HOLD;
+        uint32_t opt[OPTIONS];
+        options(node + a->vc_options, opt);
+        pfeed_vote(opt);   // the Discord status: the vote runs, with these options (presence_feed.h)
         // the original needs the registers and c->pc as they came
         memcpy(c->x, was.x, sizeof c->x), c->sp = was.sp, c->pc = was.pc;
         if (hold) return;

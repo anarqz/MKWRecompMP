@@ -56,6 +56,8 @@ RUNTIME_CODE = {"pt-PT": "pt"}
 RUNTIME_LANGUAGES = ["en", "ja", "fr", "de", "it", "es", "nl", "pt", "pt-BR", "ru", "zh-Hans", "zh-Hant", "ko", "es-419",
                      "ca", "gl", "eu", "pl", "tr", "uk", "th", "vi", "id", "ar", "hi"]
 SCAN_DIRS = [os.path.join(PROBE, "src", "ui"), os.path.join(PROBE, "src", "online")]
+# files outside those folders with texts of their own: the Discord status's (src/presence.c)
+SCAN_FILES = [os.path.join(PROBE, "src", "presence.c")]
 # the Infinity SDK's account page (the submodule infinity-sdk/): its texts, the keys "infinity.*", in every language of ours
 # under the runtime's codes. src/<lang>.json wins on a clash.
 SDK_TEXTS = os.path.join(ROOT, "infinity-sdk", "parts", "texts")
@@ -164,7 +166,7 @@ def source_files():
         for name in sorted(os.listdir(d)):
             if name.endswith(".c"):
                 files.append(os.path.join(d, name))
-    return files
+    return files + SCAN_FILES
 
 
 def read_macros():

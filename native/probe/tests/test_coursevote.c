@@ -7,7 +7,7 @@
 //   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
 //   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_coursevote.exe `
 //       native\probe\tests\test_coursevote.c native\probe\tests\stub_coff.c $s\coursevote.c $s\guesthook.c `
-//       $s\gameaddrs.c $s\log.c $n\plat_win.c
+//       $s\gameaddrs.c $s\presence_feed.c $s\log.c $n\plat_win.c
 //   scratch\test_coursevote.exe host <folder for its mkwmp.log>
 //   scratch\test_coursevote.exe plugin <another folder>
 #undef NDEBUG

@@ -61,6 +61,8 @@ NOT_BUILT_IN = {
     **{s: "the Infinity SDK's updater and bug report are a PC's" for s in SDK_PARTS if s not in parts.PARTS["page"]},
     "online/perflog.c": "the performance log is a PC's",
     "ui/mod_page.c": "the classic start screen's options page is a PC's (the console has no start screen)",
+    "presence.c": "no Discord status on a console (Sony's rules; no Discord app to talk to)",
+    "presence_courses.c": "the Discord status's course names (presence.c)",
 }
 COMMON = ["plat_net_posix.c", "ingame_none.c", "online/sdk_none.c"]
 PS5 = ["plat_ps5.c", "plat_secret_ps5.c", "plat_http_ps5.c", "http_parse.c", "plat_tls_mbedtls.c",

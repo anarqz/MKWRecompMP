@@ -35,6 +35,7 @@
 #include "voice.h"
 #include "diag.h"
 #include "netsnap.h"
+#include "presence_feed.h"
 
 #include "plat_net.h"
 #include <stdlib.h>
@@ -611,6 +612,7 @@ static void ov_fs_entry_type(Cpu *c) {
 static void ov_fs_open_file(Cpu *c) {
     const char *path = arg_p(c, 1);
     if (fs_interesting(path)) mlog("fs OpenFile %s mode=%lld", path, (long long)arg_x(c, 2));
+    pfeed_file_opened(path);   // the Discord status: menus, a race and its course, the mode (presence_feed.h)
     if (is_cfg(path)) {
         uint64_t *out = arg_p(c, 0);   // FileHandle { void* } -> our magic
         if (out) *out = NPLN_FH;
