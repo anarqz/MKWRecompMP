@@ -441,6 +441,46 @@ void mem_commit_range(uint64_t a, uint64_t n) {
 #endif
 }
 
+// ---- reads in flight (MKWMP, mkw-recomp 060c0c67's mem_io_over over the list of upstream's mem_io_begin)
+// A file read writes its buffer from the kernel, and RomFS's copy or decode from the host, at any time until it returns.
+// The soft write watch marks its pages before (mem_thaw -> ps5_ww_prepare) and after (mem_io_end), not while it writes:
+// vk_tex_keep.c asks whether one is under way over a texture's storage before it trusts a hash taken around it. The
+// list is changed under frz_lock and read without it. Upstream's list also keeps its swap and udmabuf pages in place;
+// the port has neither.
+#define IO_N 64
+static struct { uint64_t lo, hi; } io[IO_N];
+static int io_lost;   // reads in flight past IO_N: every range counts as being read while there are any
+
+void mem_io_begin(uint64_t a, uint64_t n) {
+    mem_thaw(a, n);
+    if (!n) return;
+    plat_mutex_lock(&frz_lock);
+    int i = 0;
+    while (i < IO_N && io[i].hi) i++;
+    if (i < IO_N) io[i].lo = a, __atomic_store_n(&io[i].hi, a + n, __ATOMIC_RELEASE);
+    else __atomic_add_fetch(&io_lost, 1, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&frz_lock);
+}
+
+// No lock: a read that ends meanwhile has marked its pages before it leaves the list.
+int mem_io_over(uint64_t a, uint64_t n) {
+    if (__atomic_load_n(&io_lost, __ATOMIC_ACQUIRE)) return 1;
+    for (int i = 0; i < IO_N; i++)
+        if (__atomic_load_n(&io[i].hi, __ATOMIC_ACQUIRE) > a && __atomic_load_n(&io[i].lo, __ATOMIC_RELAXED) < a + n) return 1;
+    return 0;
+}
+
+void mem_io_end(uint64_t a, uint64_t n) {
+    mem_host_wrote(a, n);
+    if (!n) return;
+    plat_mutex_lock(&frz_lock);
+    int i = 0;
+    while (i < IO_N && !(io[i].lo == a && io[i].hi == a + n)) i++;
+    if (i < IO_N) __atomic_store_n(&io[i].hi, 0, __ATOMIC_RELEASE), io[i].lo = 0;
+    else __atomic_sub_fetch(&io_lost, 1, __ATOMIC_RELEASE);
+    plat_mutex_unlock(&frz_lock);
+}
+
 // ---- the runtime's own regions (mem_runtime_alloc)
 // Memory the runtime gives the game beyond what the game sized itself (the render-buffer pool for larger targets,
 // patches.c): at the top of the heap block, above the application pool the game's heap can reach (SetHeapSize refuses

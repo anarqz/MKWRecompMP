@@ -290,7 +290,14 @@ static void up_deswizzle(void *ctx, uint32_t i) {
 }
 
 static volatile int64_t n_chunked;   // MKWMP_UP_CHUNK_MIB: uploads made in more than one staging group
+static void upload_(Tex *e);
+// (MKWMP, mkw-recomp 060c0c67) vk_tex_keep.c asks the watch again once the storage was read, whatever path it took
 static void upload(Tex *e) {
+    upload_(e);
+    tex_keep_read(e);
+}
+
+static void upload_(Tex *e) {
     static volatile int32_t n_bad, n_undecoded;
     e->texpre_ticket = 0;
     if (tracing(e->pub.addr))
@@ -300,6 +307,7 @@ static void upload(Tex *e) {
     const nvn_texdesc *d = &t->d;
     int bw, bh, bpb = nvn_fmt_bpb(d->format, &bw, &bh);
     if (!bpb || !t->mem) return;
+    tex_keep_note(e);   // (MKWMP, mkw-recomp 060c0c67) its hashes, before the storage is read
     uint64_t p0 = perf_begin(), u0 = kern_now_ns();
     int linear = nvn_tex_is_linear(d), is3d = d->target == NVN_TEXTURE_TARGET_3D, one_d = e->pub.type == VK_IMAGE_TYPE_1D;
     uint32_t levels = linear ? 1 : e->pub.levels, layers = linear ? 1 : e->pub.layers;
@@ -433,9 +441,11 @@ static void upload(Tex *e) {
                                  e->pub.aspect, e->f.astc_bc7, rbuf);
         if (wbp) vk_texpre_wb_got(wb, vk_astc_bc_readback_take(), checked);
         perf_end(PERF_ASTC, a0);
-        if (!checked)
+        if (!checked) {
+            tex_keep_drop(e);   // (MKWMP, mkw-recomp 060c0c67) the image is not the storage's
             log_limited(&n_undecoded, "ASTC texture %#llx (fmt %#x %ux%u) not decoded on the GPU: left as it was",
                         (unsigned long long)e->pub.addr, d->format, d->width, d->height);
+        }
     } else {
         vkCmdCopyBufferToImage(cb, sb, e->pub.image, VK_IMAGE_LAYOUT_GENERAL, gn, rg + g0);
     }
@@ -712,10 +722,11 @@ void make_fresh(Tex *e) {
         upload(e);
         return;
     }
-    uint32_t now;
-    int ch = vk_mem_changed(e->pub.addr, size, e->wgen, &now);
+    uint32_t now, since = e->wgen;
+    int ch = vk_mem_changed(e->pub.addr, size, since, &now);
     e->wgen = now;
-    ch = ww_check_tex(e, ch);
+    if (ch > 0 && tex_kept(e, since)) ch = 0;   // (MKWMP, mkw-recomp 060c0c67) a neighbour was written, or the same bytes
+    ch = ww_check_tex(e, ch);   // after it: MKWMP_WW_CHECK checks a kept texture's hash too
     e->last_ch = ch;
     if (e->texpre_ticket && vk_texpre_failed(e->texpre_ticket)) e->texpre_ticket = 0, ch = 1;   // its cache read failed
     if (ch < 0 && e->t.mem && same_storage(e)) return;   // not tracked: the hash decides
@@ -731,15 +742,16 @@ void upload_again(Tex *e) {
 // after it, during this replay) keeps its write-watch bit and is caught by the next submission's snapshot.
 void make_fresh_snap(Tex *e) {
     if (!e->pub.mirrored || e->pub.gpu_owned) return;
-    uint32_t now;
+    uint32_t now, since = e->uploaded ? e->wgen : 0;
     n_checks++;
-    int ch = vk_mem_changed_snap(e->pub.addr, e->t.L.size, e->uploaded ? e->wgen : 0, submit_epoch, &now);
+    int ch = vk_mem_changed_snap(e->pub.addr, e->t.L.size, since, submit_epoch, &now);
     e->wgen = now;
     if (!e->uploaded) {
         note_storage(e);
         upload(e);
         return;
     }
+    if (ch > 0 && tex_kept(e, since)) ch = 0;   // (MKWMP, mkw-recomp 060c0c67) a neighbour was written, or the same bytes
     ch = ww_check_tex(e, ch);
     e->last_ch = ch;
     if (e->texpre_ticket && vk_texpre_failed(e->texpre_ticket)) e->texpre_ticket = 0, ch = 1;   // its cache read failed

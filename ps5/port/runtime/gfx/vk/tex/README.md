@@ -10,6 +10,7 @@ sparse and precomputed BC7.
 | `vk_tex_gfx9.c`, `vk_tex_gfx9.h` | The GFX9 RADV decision on block-view COLOR_ATTACHMENT, free of Vulkan so `tests/runtime/test_gfx9_block_ca.py` builds it alone |
 | `vk_tex_evict.c` | Image destruction, freed entries (kept up to a cap; past it, those a later image was written over go: `MKWMP_TEX_OVERWRITTEN`), eviction under memory pressure and the list of textures the GPU wrote |
 | `vk_tex_upload.c` | Uploads with deswizzle and ASTC, and the check of whether the storage changed |
+| `vk_tex_keep.c` | (mkw-recomp 060c0c67) A texture whose pages were written and whose own bytes were not, by a neighbour or with the same bytes, is not uploaded again (`MKWMP_TEX_KEEP`, on) |
 | `vk_tex_alias.c` | Storage aliases (`MKWMP_TEX_ALIAS`) and GPU writes to mirrored textures |
 | `vk_tex_slots.c` | Texture and sampler descriptor slots, and the VkSamplers |
 | `vk_tex_texel.c` | ReadTexels / WriteTexels |

@@ -48,6 +48,11 @@ typedef struct Tex {
     uint64_t rel_bytes;           // while released: its own memory, counted in released_bytes
     uint64_t shash;               // XXH3 of the storage at the last upload (same_storage: no write watch)
     uint32_t shash_epoch;         // submit_epoch of the last hash check
+    // (MKWMP, mkw-recomp 060c0c67) vk_tex_keep.c: hashes of the storage at the last upload, of the bytes on pages it
+    // shares and of all of them (0: not taken)
+    uint64_t keep_edge, keep_all;
+    uint32_t keep_gen;            // page generation before keep_all was taken
+    uint8_t keep_miss;            // whole hashes in a row that differed (KEEP_MISS)
     uint8_t sparse;               // a Vulkan sparse image whose tiles follow the game's MapVirtual (vk_sparse.c)
     VkSparseTail sparse_tail;      // privately backed small mips; zeroed at image initialization, without touching shared tiles
     uint64_t use;                 // MKWMP_GPU_GUARD: newest submission part that looked it up (vk_guard_note)
@@ -127,6 +132,12 @@ void tex_gen_bump(uint64_t addr);
 void make_key(const tex_t *t, TexKey *k);
 int same_but_swizzle(const TexKey *a, const TexKey *b);
 int tex_mirrored(const tex_t *t);
+// (MKWMP, mkw-recomp 060c0c67) vk_tex_keep.c: a texture whose pages were written and whose own bytes were not
+void tex_keep_note(Tex *e);             // every upload, before it reads the storage
+void tex_keep_read(Tex *e);             // and after
+void tex_keep_drop(Tex *e);             // its image is not its storage's: no written page is forgiven
+int tex_kept(Tex *e, uint32_t since);   // 1: a page of it was written after that generation, its bytes are still the image's
+extern uint64_t keep_edge_n, keep_edge_bytes, keep_all_n, keep_all_bytes;
 void log_limited(volatile int32_t *n, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
 void barrier(VkCommandBuffer cb, VkPipelineStageFlags2 src, VkAccessFlags2 sa, VkPipelineStageFlags2 dst,
              VkAccessFlags2 da);

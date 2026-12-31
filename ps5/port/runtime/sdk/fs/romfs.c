@@ -102,9 +102,10 @@ static void race_check(const char *how, uint64_t a, uint64_t n) {
 // ---- positional reads
 // Bytes read at off (0 at or past the end of the file), -1 on an I/O error.
 static int64_t read_at(PlatFile *f, void *buf, uint32_t n, uint64_t off) {
-    mem_thaw((uintptr_t)buf, n);   // the kernel's write would fail on a frozen page instead of faulting
+    mem_io_begin((uintptr_t)buf, n);   // the kernel's write would fail on a frozen page instead of faulting
     int64_t got = plat_file_pread(f, buf, n, off);
     if (got > 0) race_check("file", (uintptr_t)buf, (uint64_t)got);
+    mem_io_end((uintptr_t)buf, n);
     if (got == -2)   // a read-only page in the buffer: a frozen region missed its thaw
         rt_log("RomFS: read of %u bytes into %p refused: the buffer is not writable", n, buf);
     return got < 0 ? -1 : got;
@@ -816,20 +817,20 @@ static uint32_t read_bytes(uint64_t *out, uint64_t h, int64_t offset, void *buff
     if ((uint64_t)offset > fsize || (!buffer && size)) return FS_R_INVALID;
     uint64_t n = size < fsize - (uint64_t)offset ? size : fsize - (uint64_t)offset, done = 0;
     if (mem) {
-        mem_thaw((uintptr_t)buffer, n);
+        mem_io_begin((uintptr_t)buffer, n);
         memcpy(buffer, mem + offset, n);
         race_check("memory", (uintptr_t)buffer, n);
-        mem_host_wrote((uintptr_t)buffer, n);   // (MKWMP) marked again: mem_thaw's mark may have been read mid-copy
+        mem_io_end((uintptr_t)buffer, n);   // (MKWMP) marked again: mem_thaw's mark may have been read mid-copy
         *out = n;
         return 0;
     }
     if (!f) {   // a .nx row: only the blocks this range touches are read and decoded
         uint64_t i = handles[h - ROMFS_HANDLE_BASE] - 1;
-        mem_thaw((uintptr_t)buffer, n);
+        mem_io_begin((uintptr_t)buffer, n);
         if (!pack_read_at(package, &package_rows[i], (uint64_t)offset, buffer, n))
             rt_fatal("RomFS: read of %s at %#llx failed (see the log)", package_rows[i].name, (unsigned long long)offset);
         race_check("package", (uintptr_t)buffer, n);
-        mem_host_wrote((uintptr_t)buffer, n);   // (MKWMP) as above: decoded here, no kernel write marks it
+        mem_io_end((uintptr_t)buffer, n);   // (MKWMP) as above: decoded here, no kernel write marks it
         *out = n;
         return 0;
     }

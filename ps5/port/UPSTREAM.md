@@ -9,8 +9,8 @@ is best effort: its addresses come along when upstream gives them, and only 1.9.
 
 ## 0.1.28 → 0.1.29
 
-Every one of the range's 101 commits (`v0.1.28..v0.1.29`, the merge a7dc0715 included) is triaged below; the round is
-in progress, batch by batch (batches 1, 2, 3a, 3b and 4 done; 5 to do), and the Status column says where each taken commit stands. Taken work that needs code from
+Every one of the range's 101 commits (`v0.1.28..v0.1.29`, the merge a7dc0715 included) is triaged below; the round was
+taken batch by batch (batches 1, 2, 3a, 3b, 4 and 5, all done), and the Status column says where each taken commit stands. Taken work that needs code from
 before 0.1.28 brings it along, marked "backfill" in its batch: 14fe63bb, ab16be09 and 10cb8b17 (ancestors of v0.1.28)
 in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f (0.1.19), 0609eaba and c0923754 (0.1.28) in batch 3b.
 
@@ -64,7 +64,7 @@ in batch 1; 56b62d84, 4f3f135f and b8fcff96 (0.1.28) in batch 3a; ab8ba75f (0.1.
 | 276b7515 | perf(vk): ASTC textures decoded with less GPU time (#1428) | Taken | done, batch 2 (21fd3ddb) |
 | 31189077 | feat(diag): a test run ends by naming the hooks the game never called | Taken | done, batch 1 (77e00225) |
 | 81643e53 | fix(tools): whether a run is needed is asked of the sources of its binary, not of this checkout's | Left out: Upstream's run, image and replay tools | - |
-| 060c0c67 | perf(vk): a texture whose pages were written and whose own bytes were not is not uploaded again (#1429) | Taken | to do, batch 5 |
+| 060c0c67 | perf(vk): a texture whose pages were written and whose own bytes were not is not uploaded again (#1429) | Taken | done, batch 5 |
 | 52d6e80d | fix(movies): the end credits' music no longer stops and starts below 60 fps (#1178) | Taken | done, batch 3a |
 | 0b5ee7e1 | feat(hacks): the end credits after any cup, and the course each cup starts on chosen in the menu | Taken | done, batch 3a |
 | 20eca344 | fix(hacks): the first course of each cup is chosen by its name on the start screen too | Taken | done, batch 3a |
@@ -346,3 +346,32 @@ Left out:
 | Upstream | Why |
 |---|---|
 | 37b3dfda: its README's MKW_PAGE_MARKS=check | The port has no check mode of the marks; MKWMP_WW_CHECK=1 hashes the tracked textures instead |
+
+### Batch 5: textures kept when only their neighbours or the same bytes were written (31/12/2026)
+
+The write watch answers by whole pages. A texture rarely starts or ends on one, so a write to its neighbour there
+uploaded it again (deswizzled, and for ASTC decoded and encoded again on the GPU), and so did the game loading over a
+live texture what it already held. Each upload now keeps two hashes of the storage, of its bytes on the pages it shares
+and of all of them, and a check that finds its pages written compares them first. Neither batch adds a patch set, so
+RT_MAX_PATCH_SETS stays as it is (the handoff note saying they needed it raised was wrong).
+
+Taken:
+
+| Upstream | What | Where |
+|---|---|---|
+| 060c0c67 | `vk_tex_keep.c` as upstream's, on 4 KiB pages (the soft watch's and the generation table's), `MKWMP_TEX_KEEP` (on; 0 uploads as before). The hashes count only when the storage held still from the hash to the end of the upload's read: the watch is asked again after the read (`upload` now wraps `upload_` and calls `tex_keep_read`), and an ASTC the GPU did not decode drops them. `make_fresh` and `make_fresh_snap` ask `tex_kept` before `ww_check_tex`, so MKWMP_WW_CHECK=1 still checks a kept texture. The perf line counts what was kept | `runtime/gfx/vk/tex/vk_tex_keep.c` (new), `vk_tex_upload.c`, `vk_tex_internal.h`, `vk_tex_slots.c`, `core/base/cfg.c` |
+| 060c0c67: `mem_io_over` | The list of reads into guest memory in flight (64 slots, then every range counts while any is past them): a file read is marked before (`mem_thaw`) and after it, not while the kernel writes, so a hash taken meanwhile cannot be trusted. `mem_io_begin` thaws and lists, `mem_io_end` marks (`mem_host_wrote`) and then unlists, around `fs_host.c` `host_read_at`, RomFS `read_at` and its memory and package copies | `core/memory/memory.c`, `core/base/host.h`, `sdk/fs/fs_host.c`, `sdk/fs/romfs.c` |
+| its test | Upstream's cases through the port's `make_fresh` and `make_fresh_snap`, both with MKWMP_WW_CHECK=1 too; the list of reads on its own | `tests/runtime/test_vk_tex_keep.py` |
+
+The changed files build with the PS5 toolchain's own flags. Not measured on the console (upstream's counts, 7,137 kept
+neighbour checks and 2,815 repeated loads in four races, are a PC's). To check there: `MKWMP_TRACE` with perf shows
+the kept counts on the re-upload line; the race's changing textures still change; MKWMP_WW_CHECK=1 finds no miss.
+
+Left out:
+
+| Upstream | Why |
+|---|---|
+| 060c0c67: `tex_keep_gen` / `tex_keep_made`, the creation hash | Taken from the ASTC alpha cache (`vk_tex_alpha.c`), which the port does not have: a texture over 64 KiB gets its whole hash at its second upload instead of its first |
+| 060c0c67: the prefetch's and `vk_texture_host_rewrote`'s calls | The port has neither |
+| 060c0c67: `mem_io_*` keeping swap and udmabuf pages in place | The port has neither; its list only answers `mem_io_over` |
+| its test's 16 KiB pages | The soft watch's pages are 4 KiB |

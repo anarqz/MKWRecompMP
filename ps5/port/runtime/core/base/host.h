@@ -179,6 +179,10 @@ void mem_thaw(uint64_t a, uint64_t n);                     // makes the frozen r
                                                            // commits the range first (mem_commit_range)
 void mem_host_wrote(uint64_t a, uint64_t n);   // (MKWMP) the runtime wrote [a, a + n) of guest memory natively:
                                                // the PS5's soft write watch marks it (elsewhere the kernel's watch sees it)
+// (MKWMP, mkw-recomp 060c0c67) A read into guest memory in flight (a file read, RomFS's copy or decode):
+void mem_io_begin(uint64_t a, uint64_t n);   // mem_thaw, and [a, a + n) is being written until mem_io_end
+void mem_io_end(uint64_t a, uint64_t n);     // marks its pages (mem_host_wrote) before it leaves the list
+int mem_io_over(uint64_t a, uint64_t n);     // such a write into [a, a + n) is under way: its pages have no mark yet
 void mem_commit_range(uint64_t a, uint64_t n);             // Windows' lazy commit (MKWMP_LAZY_COMMIT): the game's
                                                            // pages of [a, a+n) committed now, before something that
                                                            // does not fault into the handler reads or writes them
