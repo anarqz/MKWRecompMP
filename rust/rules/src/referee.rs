@@ -101,13 +101,38 @@ pub enum Mode {
 }
 
 impl Mode {
-    /// The setting's value; unset or unknown is [`Mode::Shadow`].
+    /// The setting's value, in any case; unset or unknown is [`Mode::Shadow`].
     pub fn parse(v: Option<&str>) -> Self {
-        match v.map(str::trim) {
-            Some("old") => Mode::Old,
-            Some("majority") => Mode::Majority,
-            _ => Mode::Shadow,
+        Self::known(v).unwrap_or(Mode::Shadow)
+    }
+
+    /// The setting's value, in any case: `None` when unknown (unset is [`Mode::Shadow`]).
+    fn known(v: Option<&str>) -> Option<Self> {
+        match v.map(|v| v.trim().to_ascii_lowercase()).as_deref() {
+            None | Some("") | Some("shadow") => Some(Mode::Shadow),
+            Some("old") => Some(Mode::Old),
+            Some("majority") => Some(Mode::Majority),
+            _ => None,
         }
+    }
+
+    /// `MKWMP_REFEREE`, read once a process and logged once: the mode, and the value when it is unknown (a typo runs
+    /// shadow, and the log says so).
+    pub fn from_env() -> Self {
+        static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
+        *MODE.get_or_init(|| {
+            let raw = std::env::var("MKWMP_REFEREE").ok();
+            let mode = Self::parse(raw.as_deref());
+            match (raw.as_deref(), Self::known(raw.as_deref())) {
+                (None, _) => eprintln!("referee: mode {mode:?} (MKWMP_REFEREE unset)"),
+                (Some(v), Some(_)) => eprintln!("referee: mode {mode:?} (MKWMP_REFEREE {v:?})"),
+                (Some(v), None) => {
+                    let v: String = v.chars().take(32).collect();
+                    eprintln!("referee: mode {mode:?} (MKWMP_REFEREE {v:?} is unknown: old, shadow or majority)");
+                }
+            }
+            mode
+        })
     }
 }
 /// Seconds after a match opened in which a member's own request still adds it to the match's roster (a member seated
@@ -136,6 +161,21 @@ const MAX_TOURS: usize = 512;
 /// request (a second or so apart), so the first writer alone is never its majority, and a device flooding fake keys
 /// closes at most the cap's worth every this many seconds.
 const SETTLED_SECS: f64 = 30.0;
+
+/// Seconds between two refusal lines for one member ([`Referee::log_refusal`]): a device flooding keys fills the log
+/// with one line a minute, the count of the rest on the next.
+const REFUSAL_LOG_SECS: f64 = 60.0;
+/// The most of a request key a log line carries (keys are about 25 bytes; a member writes the rest).
+const LOGGED_KEY: usize = 48;
+
+/// `key` cut to [`LOGGED_KEY`] characters for the log.
+fn short_key(key: &str) -> String {
+    let mut s: String = key.chars().take(LOGGED_KEY).collect();
+    if s.len() < key.len() {
+        s.push('…');
+    }
+    s
+}
 
 /// The tour a request key belongs to: the key without its section number. Keys are `<course>_1_0_<section>_<x>`
 /// (`Surv_<course>_…` for knockout), `<x>` the same for every section of one tour and new for every tour; a race is a
@@ -484,9 +524,17 @@ impl Match {
             format!("waiting, nobody placed: the absolute deadline at +{:.0} s", (self.opened_at + ABSOLUTE_SECS_RACE - mono).max(0.0))
         };
         format!("referee: match {}: shadow: a majority placed {} of {} listed ({} of {} active reported); majority placing \
-                 would be {would} ({})",
+                 would be {would} ({}); {}",
                 self.key, placed.len(), self.order.len(), self.reports.keys().filter(|u| !self.retired.contains(u)).count(),
-                self.active(), self.reports_line())
+                self.active(), self.reports_line(), self.seats_line())
+    }
+
+    /// For the flip check: the active devices (the voters, [`Match::active`]) beside the seat indices and the slots of
+    /// `total_player_count` no seat holds (CPU racers, an index the maps left out), which never vote. "active 21
+    /// device(s), 22 seat index(es) of total 23, 1 unmapped". Appended last, so the line's earlier fields read as before.
+    fn seats_line(&self) -> String {
+        format!("active {} device(s), {} seat index(es) of total {}, {} unmapped", self.active(), self.seat_of.len(), self.total,
+                self.total.saturating_sub(self.seat_of.len()))
     }
 
     /// For the log: each unplaced index with its ussid and whether it left or is still here ("2=54 here, 5=20 left"),
@@ -776,6 +824,8 @@ pub struct Referee {
     answered: HashSet<String>,
     /// Tour -> when its first section opened, and the members who wrote one of its requests.
     tours: HashMap<String, (f64, BTreeSet<u32>)>,
+    /// Member -> when its last refusal line was logged, and the refusals since ([`Referee::log_refusal`]).
+    refusals: HashMap<Option<u32>, (f64, u32)>,
 }
 
 impl Referee {
@@ -790,6 +840,31 @@ impl Referee {
             matches: HashMap::new(),
             answered: HashSet::new(),
             tours: HashMap::new(),
+            refusals: HashMap::new(),
+        }
+    }
+
+    /// A refusal of `writer`'s request: logged at most once a member every [`REFUSAL_LOG_SECS`], with how many more
+    /// were refused since its last line. Bounded: past a lobby's worth of members, only the recent ones are kept, and
+    /// with every one of them recent a new writer's refusal is counted nowhere.
+    fn log_refusal(&mut self, writer: Option<u32>, mono: f64, line: impl FnOnce() -> String) {
+        if !self.refusals.contains_key(&writer) && self.refusals.len() >= MAX_RACE_PLAYERS * 4 {
+            self.refusals.retain(|_, (t, _)| mono - *t < REFUSAL_LOG_SECS);
+            if self.refusals.len() >= MAX_RACE_PLAYERS * 4 {
+                return;
+            }
+        }
+        let (at, more) = self.refusals.entry(writer).or_insert((f64::NEG_INFINITY, 0));
+        if mono - *at < REFUSAL_LOG_SECS {
+            *more = more.saturating_add(1);
+            return;
+        }
+        let since = std::mem::take(more);
+        *at = mono;
+        if since > 0 {
+            eprintln!("{} ({since} more refused since this member's last line)", line());
+        } else {
+            eprintln!("{}", line());
         }
     }
 
@@ -818,18 +893,24 @@ impl Referee {
     }
 
     /// A newer tour closes the open matches of every tour before it once more than half of a match's racers still here
-    /// (its request writers who did not leave; at least two when its roster had two) wrote one of the newer tour's
-    /// requests: they left that match for the new one. Each member writes only its own request, so one device alone
-    /// never closes a match others play, and only a match open [`SETTLED_SECS`] (every racer wrote by then). Only
-    /// forward: a late request of an older tour closes nothing opened after it.
-    fn supersede(&mut self, tour: &str) {
+    /// (its request writers who did not leave; at least two while two of its roster are still in the lobby) wrote one of
+    /// the newer tour's requests: they left that match for the new one. Each member writes only its own request, so one
+    /// device alone never closes a match others play, and only a match open [`SETTLED_SECS`] (every racer wrote by
+    /// then). Only forward: a late request of an older tour closes nothing opened after it. The floor counts the roster
+    /// still here (`members`): a match of two whose other member left the lobby is closed by the one who stayed.
+    fn supersede(&mut self, tour: &str, members: &[u32]) {
         let Some((first, writers)) = self.tours.get(tour) else { return };
         for m in self.matches.values_mut() {
             if m.final_ || m.superseded.is_some() || m.tour == tour || *first - m.opened_at < SETTLED_SECS {
                 continue;
             }
             let here: Vec<u32> = m.racers_here().copied().collect();
-            let racers = here.len().max(m.roster.len().min(2));
+            let roster_here = m
+                .roster
+                .iter()
+                .filter(|u| (members.is_empty() || members.contains(u)) && !m.retired.contains(u) && !m.left.contains(u))
+                .count();
+            let racers = here.len().max(roster_here.min(2));
             let moved = here.iter().filter(|u| writers.contains(u)).count();
             if moved * 2 > racers {
                 eprintln!("referee: match {}: tour {tour} began with {moved} of its {racers} racer(s): closed", m.key);
@@ -846,35 +927,55 @@ impl Referee {
     /// Room for a match `writer` opens of tour `incoming`, when a cap is reached. Never a match another racer still here
     /// wrote in time ([`Match::racers_here`]): past [`MAX_OPEN_PER_WRITER`], `writer`'s own oldest that no other such
     /// racer wrote (a racer who never writes, room 4728d678's second device, does not hold it); past
-    /// [`MAX_OPEN_MATCHES`], the oldest whose writers all left. Either only once open [`SETTLED_SECS`] (so a flood churns at most a cap's
-    /// worth that often), never of `incoming`'s tour. `Err` with the cap that refuses.
-    fn make_room(&mut self, incoming: &str, writer: Option<u32>, mono: f64) -> Result<(), &'static str> {
-        let closable = |m: &Match, own: bool| {
+    /// [`MAX_OPEN_MATCHES`], the oldest whose writers all left, or whose opener left and whose in-time racers still here
+    /// all wrote a newer tour (they play on elsewhere: [`Referee::moved_on`]). Either only once open [`SETTLED_SECS`] (so
+    /// a flood churns at most a cap's worth that often), never of `incoming`'s tour. Every match to close is chosen
+    /// before any is closed: a refusal closes nothing. `Err` with the cap that refuses.
+    fn make_room(&mut self, incoming: &str, writer: Option<u32>, members: &[u32], mono: f64) -> Result<(), &'static str> {
+        let closable = |r: &Self, m: &Match, own: bool| {
             m.tour != incoming && mono - m.opened_at >= SETTLED_SECS
-                && if own { m.racers_here().all(|u| Some(*u) == writer) } else { m.writers_here().next().is_none() }
+                && if own {
+                    m.racers_here().all(|u| Some(*u) == writer)
+                } else {
+                    m.writers_here().next().is_none() || r.moved_on(m, members)
+                }
         };
-        let oldest = |r: &Self, own: bool| {
+        let oldest = |r: &Self, own: bool, skip: Option<&String>| {
             r.open_matches()
-                .filter(|(_, m)| (!own || m.opener == writer) && closable(m, own))
+                .filter(|(name, m)| Some(*name) != skip && (!own || m.opener == writer) && closable(r, m, own))
                 .min_by(|(_, a), (_, b)| a.opened_at.total_cmp(&b.opened_at).then_with(|| a.key.cmp(&b.key)))
                 .map(|(name, _)| name.clone())
         };
-        let close = |r: &mut Self, name: Option<String>, why: &'static str| -> Result<(), &'static str> {
-            let name = name.ok_or(why)?;
-            let m = r.matches.get_mut(&name).expect("listed");
+        let open = self.open_matches().count();
+        let mut close: Vec<(String, &'static str)> = Vec::new();
+        if self.open_matches().filter(|(_, m)| m.opener == writer).count() >= MAX_OPEN_PER_WRITER {
+            let why = "its writer's open matches at the cap";
+            close.push((oldest(self, true, None).ok_or(why)?, why));
+        }
+        // the writer's own close already makes a place in the lobby
+        if open - close.len() >= MAX_OPEN_MATCHES {
+            let why = "the lobby's open matches at the cap";
+            close.push((oldest(self, false, close.first().map(|(n, _)| n)).ok_or(why)?, why));
+        }
+        for (name, why) in close {
+            let m = self.matches.get_mut(&name).expect("listed");
             eprintln!("referee: match {}: {why}, closed to open one of tour {incoming}", m.key);
             m.superseded = Some(why);
-            Ok(())
-        };
-        if self.open_matches().filter(|(_, m)| m.opener == writer).count() >= MAX_OPEN_PER_WRITER {
-            let name = oldest(self, true);
-            close(self, name, "its writer's open matches at the cap")?;
-        }
-        if self.open_matches().count() >= MAX_OPEN_MATCHES {
-            let name = oldest(self, false);
-            close(self, name, "the lobby's open matches at the cap")?;
         }
         Ok(())
+    }
+
+    /// `m`'s opener left the lobby (`members`, or retired or left from `m`), and every racer of `m` still here who wrote
+    /// in time ([`Match::racers_here`]) wrote a request of a tour that began after `m` opened: nobody plays `m` any
+    /// more, though its writers are still in the lobby (the long tail a newer tour's majority rule leaves: a match two
+    /// racers wrote whose opener went). Each member writes only its own requests, so nobody moves another racer on.
+    fn moved_on(&self, m: &Match, members: &[u32]) -> bool {
+        let gone = |u: &u32| (!members.is_empty() && !members.contains(u)) || m.retired.contains(u) || m.left.contains(u);
+        let Some(opener) = m.opener else { return false };
+        gone(&opener)
+            && m.racers_here().all(|u| {
+                self.tours.iter().any(|(t, (first, writers))| *t != m.tour && *first > m.opened_at && writers.contains(u))
+            })
     }
 
     /// Any result not final yet.
@@ -904,13 +1005,14 @@ impl Referee {
         let parts: Vec<&str> = rest.split('/').collect();
         let [writer, "Request", key] = parts[..] else { return None };
         if key.len() > 128 {
-            eprintln!("referee: a request key of {} bytes: refused", key.len());
+            let len = key.len();
+            self.log_refusal(writer.parse::<u32>().ok(), mono, || format!("referee: a request key of {len} bytes: refused"));
             return None;
         }
         let tour = tour_of(key);
         let answered = self.answered.contains(key);
         self.note_tour(&tour, writer.parse::<u32>().ok(), members, mono, !answered);
-        self.supersede(&tour);
+        self.supersede(&tour, members);
         if answered {
             // Every member writes the match's request; the first opened it. A later one may map racers the first left
             // out (live 2026-12-15: 2-5 map entries in races of 7-12): its new entries join the map.
@@ -930,8 +1032,8 @@ impl Referee {
         // Bounded: open matches per member and per lobby, and the keys answered (a lobby lives for hours, not thousands
         // of races). A match closed meanwhile (final at the next tick) no longer counts.
         let opener = writer.parse::<u32>().ok().filter(|w| members.is_empty() || members.contains(w));
-        if let Err(why) = self.make_room(&tour, opener, mono) {
-            eprintln!("referee: match {key}: {why}, none closable: refused");
+        if let Err(why) = self.make_room(&tour, opener, members, mono) {
+            self.log_refusal(opener, mono, || format!("referee: match {}: {why}, none closable: refused", short_key(key)));
             if !self.matches.values().any(|m| m.tour == tour && !m.final_) {
                 self.tours.remove(&tour);   // a refused tour registers nothing
             }
@@ -2105,6 +2207,9 @@ mod tests {
         assert_eq!(Mode::parse(Some("majority")), Mode::Majority);
         assert_eq!(Mode::parse(Some(" old ")), Mode::Old);
         assert_eq!(Mode::parse(Some("enforce")), Mode::Shadow);
+        assert_eq!(Mode::parse(Some("Majority")), Mode::Majority, "any case");
+        assert_eq!(Mode::parse(Some("OLD")), Mode::Old);
+        assert_eq!((Mode::known(Some("enforce")), Mode::known(Some(" Shadow")), Mode::known(None)), (None, Some(Mode::Shadow), Some(Mode::Shadow)));
     }
 
     /// Shadow (the default) counts the races majority placing would leave unplaced: the line comes at the old
@@ -2452,5 +2557,81 @@ mod tests {
         assert!(r.tick(81, 81.0).is_empty());
         assert_eq!(open_of(&r, "bbbbb"), 6);
         assert_eq!(a.len(), 6);
+    }
+
+    /// `writer`'s request for section 1 of tour `x`, with the lobby's `members`: whether it opened a match.
+    fn write_one(r: &mut Referee, writer: u32, x: &str, members: &[u32], mono: f64) -> bool {
+        let (key, req) = surv(x, 1);
+        r.on_write(&format!("{REQUEST}{writer}/Request/{key}"), &req, members, mono as u64, mono).is_some()
+    }
+
+    /// The floor of two counts the roster still in the lobby: a room of two whose silent second device stays keeps the
+    /// match open when the one writer moves on (one device never closes what another may play), and closes it once that
+    /// device left the room (the long tail it used to leave open for good).
+    #[test]
+    fn a_match_of_two_is_closed_by_the_one_who_stayed() {
+        for stays in [true, false] {
+            let mut r = Referee::new("room-floor");
+            r.session_count = true;
+            assert!(write_one(&mut r, 1, "aaaaa", &[1, 2], 0.0));
+            let members: &[u32] = if stays {
+                &[1, 2]
+            } else {
+                r.retire(2, 10, 10.0);
+                &[1]
+            };
+            assert!(write_one(&mut r, 1, "bbbbb", members, 40.0));
+            let closed = r.tick(41, 41.0);
+            assert_eq!((closed.len(), open_of(&r, "aaaaa")), if stays { (0, 1) } else { (1, 0) }, "stays: {stays}");
+            closed.iter().for_each(well_formed_final);
+        }
+    }
+
+    /// The lobby cap's long tail: a match whose opener left and whose one racer still here plays a newer tour is
+    /// closable at the cap, though that racer is still in the lobby (a newer tour's majority never closes it: one of a
+    /// roster of many). A match whose racer still here wrote nothing newer is not: the next request is refused instead,
+    /// and that refusal closes nothing.
+    #[test]
+    fn the_lobby_cap_closes_a_match_its_racers_moved_on_from() {
+        let mut r = Referee::new("lobby-tail");
+        r.session_count = true;
+        let all: Vec<u32> = (1..=30).collect();
+        assert!(write_one(&mut r, 1, "mmmmm", &all, 0.0));
+        assert!(!write_one(&mut r, 2, "mmmmm", &all, 0.5));
+        assert!(write_one(&mut r, 1, "nnnnn", &all, 0.0));
+        assert!(!write_one(&mut r, 28, "nnnnn", &all, 0.5));
+        r.retire(1, 10, 10.0);
+        let here: Vec<u32> = (2..=30).collect();
+        // member 2 plays on: a newer tour, which closes nothing (one of the match's 29 still here)
+        assert!(write_one(&mut r, 2, "ppppp", &here, 40.0));
+        assert!(r.tick(41, 41.0).is_empty());
+        let mut opened = 0;
+        for w in 3..=27u32 {
+            for k in 0..MAX_OPEN_PER_WRITER {
+                opened += usize::from(write_one(&mut r, w, &format!("f{w}x{k}"), &here, 50.0));
+            }
+        }
+        assert_eq!(opened, MAX_OPEN_MATCHES - 3 + 1, "the cap reached, one more by closing the match moved on from");
+        assert_eq!((open_of(&r, "mmmmm"), open_of(&r, "nnnnn"), open_of(&r, "ppppp")), (0, 1, 1));
+        assert_eq!(r.open_matches().count(), MAX_OPEN_MATCHES);
+        let closed = r.tick(51, 51.0);
+        assert_eq!(closed.len(), 1);
+        well_formed_final(&closed[0]);
+    }
+
+    /// A member's refusals: one line a minute, the count of the rest on the next; other members have their own.
+    #[test]
+    fn refusals_are_logged_once_a_minute_a_member() {
+        let mut r = Referee::new("lobby-log");
+        let mut lines = 0;
+        for t in [0.0, 1.0, 2.0, 59.0] {
+            r.log_refusal(Some(7), t, || { lines += 1; String::new() });
+        }
+        assert_eq!((lines, r.refusals[&Some(7)]), (1, (0.0, 3)));
+        r.log_refusal(Some(8), 3.0, || { lines += 1; String::new() });
+        r.log_refusal(Some(7), 60.0, || { lines += 1; String::new() });
+        assert_eq!((lines, r.refusals[&Some(7)]), (3, (60.0, 0)));
+        assert_eq!(short_key(&"k".repeat(128)).chars().count(), LOGGED_KEY + 1);
+        assert_eq!(short_key("226602232_1_0_1_bdd82"), "226602232_1_0_1_bdd82");
     }
 }
