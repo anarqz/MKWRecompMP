@@ -5,6 +5,7 @@
 #include "guesthook.h"
 #include "log.h"
 #include "plat.h"
+#include "presence_feed.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -171,6 +172,21 @@ static uint8_t *player_table(const struct game_addrs *a) {
     return x ? at(x) : NULL;
 }
 
+// The local player's place for the Discord status (presence_feed.h), 1 the first; 0 while the game has not ranked it.
+// The rank (players[i] + 0) counts from 0, as the race's goal_rank 0..23 does (RE-MAP.md, Net_NoticeGoalRank). Local:
+// a pad index in its player-table entry, an entry the table has (tcount); unknown without the table.
+static uint32_t local_place(const struct raceend_layout *L, const uint8_t *rule, const struct raceend_snap *s, uint32_t tcount) {
+    if (!tcount) return 0;
+    const uint8_t *players = at(rd64(rule + L->players));
+    for (uint32_t i = 0; players && i < 32 && i < s->count && i < tcount; i++) {
+        if (!(s->race & s->local & (1u << i))) continue;
+        if (!(s->ranked & (1u << i))) return 0;   // the first local player is the one the status follows
+        int32_t rank = rds32(players + (size_t)L->p_size * i);
+        return rank >= 0 && rank < 32 ? (uint32_t)rank + 1 : 0;
+    }
+    return 0;
+}
+
 enum { WAIT_FRAMES = 300 };   // about 5 s of updates
 // The game's thread only (the races' updates): what the hook keeps between frames.
 static struct {
@@ -205,7 +221,9 @@ void raceend_after_update(Cpu *c, uint64_t rule) {
         doc = d ? at(d) : NULL;
     }
     struct raceend_snap s;
-    raceend_read(a, r, ri, doc, player_table(a), g ? at(g) : NULL, &s);
+    uint8_t *table = player_table(a);
+    raceend_read(a, r, ri, doc, table, g ? at(g) : NULL, &s);
+    pfeed_race((uint32_t)__builtin_popcount(s.race), local_place(L, r, &s, table ? rd32(table + a->kl.t_count) : 0));
     if (!g_st.have_last) record(EV_SEEN, &s, 0, 0, 0);
     g_st.have_last = 1;
     // the error timer, once armed by the first finish: a final that comes late still ends the race before it fires

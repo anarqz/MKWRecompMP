@@ -76,6 +76,8 @@
 #include "ui/page_support.h"     // Debug Mode's setting (Options > Support)
 #ifndef MKWMP_BUILTIN
 #include "online/perflog.h"      // the performance log's state (mkw.ini)
+#include "mkw_presence.h"        // mkw-recomp's "presence" extension: its own Discord status steps aside
+#include "presence.h"            // the player's Discord status (the Infinity SDK's)
 #endif
 #include "ui/ui.h"
 #include "voice.h"
@@ -696,6 +698,16 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         overlay_install(api);
     }
     swkbd_install();   // the game's codes (Room ID) on the overlay's keyboard (swkbdhook.h)
+#ifndef MKWMP_BUILTIN
+    // The player's Discord status through the Infinity SDK (presence.h; the launcher's switch, INFINITY_DISCORD), and
+    // mkw-recomp's own, plainer one steps aside while the mod runs (its "presence" extension, when it has one). Not on a
+    // console: no Discord there.
+    {
+        const MkwPresenceApi *p = api->size >= offsetof(MkwPluginApi, extension) + sizeof api->extension && api->extension
+                                      ? (const MkwPresenceApi *)api->extension("presence", MKW_PRESENCE_VERSION) : NULL;
+        presence_start(p && p->size >= offsetof(MkwPresenceApi, step_aside) + sizeof p->step_aside ? p->step_aside : NULL);
+    }
+#endif
     // plugin API 6: mkw-recomp's in-game menu never opens; its keys open the overlay
     if (g_mode != MKWMP_MODE_NATIVE) overlay_menu_redirect(api, 1);
     // no online play with mkw-recomp's cheating hacks: its settings on every runtime, its hacks_lock on plugin API 6 (by the

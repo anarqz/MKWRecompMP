@@ -11,6 +11,7 @@
 #include "online/net.h"
 #include "online/own.h"
 #include "plat.h"
+#include "presence_feed.h"
 #include "seatapi.h"
 #include "infinity_load.h"
 
@@ -276,7 +277,41 @@ static int room_players(const char *room) {
     return n;
 }
 
+// A word of a view's "room" object ({"kind":"race","state":"racing",..}): "" when it has none or it is not a plain word.
+static void room_word(const char *room, const char *key, char *out, size_t cap) {
+    out[0] = 0;
+    char pat[24];
+    snprintf(pat, sizeof pat, "\"%s\"", key);
+    const char *p = room ? strstr(room, pat) : NULL;
+    p = p ? p + strlen(pat) : NULL;
+    while (p && (*p == ' ' || *p == ':')) p++;
+    if (!p || *p != '"') return;
+    size_t n = 0;
+    for (p++; *p && *p != '"' && n + 1 < cap; p++) {
+        if (!((*p >= 'a' && *p <= 'z') || (*p >= '0' && *p <= '9') || *p == '-' || *p == '_')) { out[0] = 0; return; }
+        out[n++] = *p;
+    }
+    out[*p == '"' ? n : 0] = 0;
+}
+
+// The room's capacity ("capacity":24); 0 when it says none.
+static int room_capacity(const char *room) {
+    const char *p = room ? strstr(room, "\"capacity\"") : NULL;
+    p = p ? p + 10 : NULL;
+    while (p && (*p == ' ' || *p == ':')) p++;
+    int n = 0;
+    while (p && *p >= '0' && *p <= '9' && n < 1000) n = n * 10 + (*p++ - '0');
+    return n;
+}
+
 static void seat_tell(int state, const SeatApiView *v, const SeatApiResult *why) {
+    {   // the Discord status (presence_feed.h): queued or seated, and the room's kind, state and size
+        char kind[16] = "", rstate[16] = "";
+        const int seated = state == SEATD_SEAT_SEATED && v;
+        if (seated) room_word(v->room, "kind", kind, sizeof kind), room_word(v->room, "state", rstate, sizeof rstate);
+        pfeed_seat(state, v ? v->position : 0, v ? v->seats_total : 0, seated ? room_players(v->room) : 0,
+                   seated ? room_capacity(v->room) : 0, kind, rstate);
+    }
     if (!g_seat_sink) return;
     SeatdSeat s = {.state = state};
     if (v) s.position = v->position, s.total = v->seats_total, s.room_players = state == SEATD_SEAT_SEATED ? room_players(v->room) : 0;

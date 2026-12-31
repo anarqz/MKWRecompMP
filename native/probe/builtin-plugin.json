@@ -28,6 +28,7 @@
     "src/raceend.c",
     "src/vrsync.c",
     "src/coursevote.c",
+    "src/presence_feed.c",
     "src/grpctrace.c",
     "src/grpchook.c",
     "src/natcheck.c",
