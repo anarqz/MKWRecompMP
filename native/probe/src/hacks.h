@@ -16,7 +16,7 @@
 // free roam at start, all offline); Keep players 2-4 (MKW_KEEP_PLAYERS, keep_players.c: local players' Smart Steering
 // and Auto-Accelerate, the game's own options, remembered); Hide free roam's map (MKW_HIDE_FREE_MAP, patch set submap:
 // free roam's round minimap, the player's own view, not drawn); Show credits (MKW_SHOW_CREDITS, patch set credits: the
-// end credits after any Grand Prix cup); Grand Prix race and course (MKW_GP_RACE, MKW_GP_COURSE, classic.c: where the 8
+// end credits after any Grand Prix cup; see the detail distance below); Grand Prix race and course (MKW_GP_RACE, MKW_GP_COURSE, classic.c: where the 8
 // Grand Prix cups start, which online play, VS and Knockout Tour, does not race). All but Skip movies apply at start
 // (RESTART in core/base/cfg.c) and the lock leaves them as they are; unlike the seed (RESTART too, refused: the
 // game's generators were seeded from it), none of them changes what an online race does, so none is refused.
@@ -157,6 +157,37 @@ void hacks_set_raced(int (*now)(uint32_t *newest, uint32_t *pushes));
 // Pure: MurmurHash3's 32-bit finaliser; whether the race after one on `course` is an intermission (0 for course 0).
 uint32_t hacks_mix32(uint32_t h);
 int hacks_road_after(uint32_t course);
+
+// ---- The detail distance online (MKW_DETAIL_DISTANCE, Settings > Graphics; the user's decision, 2026-12-31). mkw-recomp
+// made it live in 0.1.28 (b8fcff96: game 1.8.0 and 1.9.0, up to 4x the console's) and its lock leaves it alone; the
+// Quality presets write it (Low 1, Medium 1.5, Console 2, High 3, Ultra 4). A fixed value scales all 20 of the game's
+// distance readers and nothing proves them all draw-only, so online it is held at the console's 2, as the PS5 port's
+// runtime holds it under its lock (ps5/port/runtime/core/boot/lod_distance.c). "dynamic" stays: it only ever draws less.
+// Going online allowed, and in every hacks_watch, a fixed value other than 2 is kept as the player's (in the mod's own
+// setting HACKS_DETAIL_HELD, so a game that ends while online puts it back at its next start: hacks_detail_recover) and
+// the row set to 2 with settings_set, again every 5 ticks while it does not follow, a warning after 3 tries. A Quality
+// preset picked online is kept and held the same way; "dynamic" picked online is the player's, and nothing is put back.
+// Leaving online sets the kept value again. The Quality row reads Custom while online. An MKW_DETAIL_DISTANCE of the
+// environment pins the value (cfg_get cannot tell it from mkw.ini's): the warning says so, and leaving writes it to mkw.ini.
+// Show credits (MKW_SHOW_CREDITS) stays allowed on PC (the same decision): it applies at start only, so no plugin can
+// switch it off for a session, and only Grand Prix cups, which online play does not race, end in it. The PS5 port turns
+// its patch set off live under the lock (ps5/port/runtime/core/hacks/lock.c), as nobody checked that the Knockout
+// Tour's ceremony does not share the awards' code (main+0x1d5f380).
+// Only the mod built for mkw-recomp 0.1.28 or later with game 1.8.0 or 1.9.0 calls hacks_set_detail (backend_plugin.c);
+// the PS5 build does not.
+enum { HACKS_GRAPHICS_TAB = 1 };   // settings_tabs' order: Screen, Graphics, ...
+#define HACKS_DETAIL MKWMP_CFG("DETAIL_DISTANCE")
+#define HACKS_DETAIL_HELD "detail_held"
+// get / put: MkwPluginApi.setting_get / setting_set (the mod's own settings), or NULL (the distance is left alone). Uses
+// hacks_set_classic's settings_set and apply.
+void hacks_set_detail(int (*get)(const char *key, char *out, size_t cap), int (*put)(const char *key, const char *value));
+// Pure: a fixed distance other than the console's, as 0.1.29 reads the setting (a number whose half is 0.25 to 8, not 2).
+int hacks_detail_other(const char *value);
+// At the start, after hacks_set_classic and hacks_set_detail: a distance online held at 2 when the game ended is put back.
+void hacks_detail_recover(void);
+// The game ends: hacks_offline, but a kept distance stays in the mod's setting for the next start (the put-back set is
+// only queued, and the process goes before it lands).
+void hacks_exit(void);
 
 #ifdef __cplusplus
 }

@@ -235,7 +235,7 @@ static void game_exiting(void *user) {
     net_stop();
     // the plugin goes: the runtime's menu keys are its own again (native mode never took them)
     if (g_mode != MKWMP_MODE_NATIVE) overlay_menu_redirect(g_api, 0);
-    hacks_offline();
+    hacks_exit();   // hacks_offline, with a detail distance held online kept for the next start
     log_flush();   // the session's last lines in mkwmp.log before the process ends (the writer thread ends with it)
 }
 
@@ -450,6 +450,20 @@ static int free_fps_possible(const MkwPluginApi *api) {
     unsigned v[3];
     static const unsigned first[3] = {0, 1, 29};
     if (!api->game_version || strcmp(api->game_version, "1.9.0")) return 0;
+    return !recomp_parse(api->port_version, v) || recomp_cmp(v, first) >= 0;
+#endif
+}
+
+// hacks.h hacks_set_detail: the detail distance is live from mkw-recomp 0.1.28 (b8fcff96) with game 1.8.0 or 1.9.0; the
+// PS5 port's runtime holds it itself under its lock. A version that does not parse (a source build) may have it.
+static int detail_live_possible(const MkwPluginApi *api) {
+#ifdef MKWMP_BUILTIN
+    (void)api;
+    return 0;
+#else
+    unsigned v[3];
+    static const unsigned first[3] = {0, 1, 28};
+    if (!api->game_version || (strcmp(api->game_version, "1.9.0") && strcmp(api->game_version, "1.8.0"))) return 0;
     return !recomp_parse(api->port_version, v) || recomp_cmp(v, first) >= 0;
 #endif
 }
@@ -703,6 +717,13 @@ MKW_PLUGIN_EXPORT int mkw_plugin_init(const MkwPluginApi *api, uint32_t api_vers
         hacks_set_classic(has_set ? api->settings_set : NULL, has_frame ? classic_apply : NULL);
         mkwmp_log("hacks: going online turns Classic Grand Prix and Classic VS off%s",
                   !has_set ? ": not on this runtime (no settings_set, plugin API 6)" : !has_frame ? " (no overlay frame: at the next menu frame)" : "");
+        // the detail distance: the console's while online, the player's again when leaving (and at the next start after
+        // a game that ended online)
+        if (has_set && has_settings(api) && detail_live_possible(api)) {
+            hacks_set_detail(api->setting_get, api->setting_set);
+            hacks_detail_recover();
+            mkwmp_log("hacks: going online holds the detail distance at the console's");
+        }
     }
     if (g_active) {
         use_camera(api, api_version);   // the GameChat camera: 1.8.0 on plugin API 3, else off (logged)
