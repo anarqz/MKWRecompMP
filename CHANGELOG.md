@@ -2,6 +2,19 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.1.13 — 2026-12-31
+
+Not required: servers keep `min_mod_version = "2.1.4"`. None of it has run in the game, on a console or on the official server yet.
+
+- **Server: the room's host flag (isHost) is the lobby's mesh host again** (3bcfd576: npln 9678d1a). The seat kept 2.1.12's room order sorted lowest-ussid-first (`report_rooms` in `rust/seat/src/roster.rs`), so the seat's diag `host=`, the launcher's room view and the comm-error reports' `isHost` named the lowest ussid. Now the seat keeps the lobby's join order and drops repeats, so `ussids[0]` is the mesh host for every mod.
+- **PS5: textures kept when only a neighbour or the same bytes were written** (268df44e, mkw-recomp 060c0c67). The write watch answers by whole 4 KiB pages, so a write next to a texture, or the game loading the same bytes again, uploaded it again (deswizzled, and for ASTC decoded and encoded again on the GPU).
+  - Each upload keeps a hash of its bytes on shared pages and one of the whole storage, and a check that finds its pages written compares those first (`gfx/vk/tex/vk_tex_keep.c`, `MKWMP_TEX_KEEP`, on; 0 turns it off). The perf line counts what was kept.
+  - A hash counts only if the storage held still while it was read: the watch is asked again after the upload's read, and a file read still writing over the storage (`mem_io_begin` / `mem_io_over` / `mem_io_end`, new in `core/memory/memory.c`, around the fs and RomFS reads) drops it.
+  - No creation hash (the port has no ASTC alpha cache), so a texture over 64 KiB is hashed whole from its second upload on.
+- **PS5: one pair of page marks for a row of stores** (7797c601, mkw-recomp 37b3dfda). The stores through one base register in a row share one pair of write-watch marks, set after the last of them; stores through SP, or X29 as the frame pointer, mark nothing (`recomp/marks.py`, `cpu.h` `RT_MARK`).
+- **PS5 text** (4d836120): the controller shortcuts row says Triangle finishes the race with the Nintendo button layout, in all 20 languages; zh-Hant says 一幀 for one frame. An unsaved detail-distance reset is tested.
+- Neither PS5 batch adds a patch set. With them the 0.1.28→0.1.29 round of mkw-recomp is complete on the PS5.
+
 ## 2.1.12 — 2026-12-31
 
 Not required: servers keep `min_mod_version = "2.1.4"`. None of it has run in the game, on a console or on the official server yet.

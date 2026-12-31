@@ -1,3 +1,22 @@
+**MKWRecompMP 2.1.13**: the PS5 version uploads textures less often, and error reports name the room's real host.
+
+**PS5**
+
+- **Fewer texture uploads.** A texture is no longer sent to the GPU again when only something next to it in memory changed, or when the game loads the same picture over it again. This finishes bringing mkw-recomp 0.1.29's changes to the PS5. If a texture ever looks stuck on an old picture, `MKWMP_TEX_KEEP=0` turns it off.
+- **Less bookkeeping for the GPU's memory watch.** The game's code marks the memory it writes in fewer, larger steps.
+- **The controller shortcuts row now says Triangle** finishes the race when you use the Nintendo button layout, in all 20 languages.
+
+**Servers**
+
+- **Error reports name the room's real host, for people who run their own server.** 2.1.12 meant to do this, but the room's player list was still sorted by player number, so the host flag named the wrong player. Now the list keeps the order players joined in, and the first one is the host.
+- The official server doesn't run this yet.
+
+**Updating**
+
+- **Not required.** 2.1.4 to 2.1.12 keep playing online, in the same lobbies.
+- **PS5 players**: make the game again with the new `MKWRecompMP-PS5-Setup` from this release. Press **Skip** on the game step: your game file stays as it is.
+
+---
 **MKWRecompMP 2.1.12**: detail distance is the same for everyone online, and the PS5 keeps more memory free in long sessions.
 
 **Playing online (Windows and Linux)**
