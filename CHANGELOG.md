@@ -23,6 +23,12 @@ A release for the PS5. Not required: servers keep `min_mod_version = "2.1.4"`. N
   - A third audio route takes `*`, added last so the item routes keep their sounds.
   - It plays at gain 0.5 through a soft limiter (`spk_soft`), because the per-voice tap runs before the game's own limiters.
   - While it is on, the item rows show on and greyed out, and keep their own values. Untagged voices stay on the TV.
+- **Server: a tour left early no longer blocks the next one** (`rust/rules/src/referee.rs`, 8dbeb30f to 9c5a693a). The referee refused any match past 8 open ones without a log or a result. Unplayed Knockout sections never went final, so the next tour's sections were refused, and the game's 36 s start waiter posted `0x606314c9` (three private rooms, 2026-12-30).
+  - A newer tour closes an earlier tour's open matches, forward only. The match must be open at least `SETTLED_SECS` (30 s), and more than half of its in-time racers, max(racers here, min(roster, 2)), must have written the newer tour.
+  - Each member may hold 16 open matches it opened, and a request never closes another player's match. The lobby cap is a memory bound.
+  - Every refusal and close is logged. Closed matches go final through the usual path.
+- **Server: majority placing behind `MKWMP_REFEREE`** (5bf6932d, 3e060f24, cd99c224). It is `old`, `shadow` (unset, the default) or `majority`. Shadow writes what `old` writes and logs what majority would have done. Under `majority`, one device alone no longer closes a race's result, and `vr::elo_scores_some` lets pairs nobody placed count for nothing. In every mode, a request writer who leaves without a map entry is no longer waited for, and placing uses published plus order, which fixes duplicate indices.
+
 ## 2.1.10 — 2026-12-30
 
 Not required: servers keep `min_mod_version = "2.1.4"`.

@@ -16,6 +16,10 @@
 - **The first start after updating takes longer**: the game prepares its textures again once.
 - **Detail distance goes back to normal once.** The first start of this version sets it to the console's normal distance. After that, whatever you pick stays. Online it's always normal.
 
+**Servers**
+
+- **Private Knockout rooms no longer end with a communication error after a tour that was left early.** The server kept the unplayed races of that tour open, so the next tour couldn't open all of its races, and after 36 s every player got error 0x606314c9 and the room closed. Now a new tour closes the old tour's leftover races. The official server already has this. If you run your own server, update it with the server zip of this release.
+
 **Updating**
 
 - **Not required.** 2.1.4 to 2.1.10 keep playing online, in the same lobbies. On Windows and Linux nothing changes in the game.
