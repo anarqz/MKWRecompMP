@@ -13,8 +13,9 @@
 // installing no address override. A version 1 table (no mod settings) still loads.
 // With MKWMP_TEST_SERVER (build_plugin.py --test starts tests/fake_seat.py), also a version 2 init with the settings
 // the MKWMP launcher writes (consent18, server, pin, pin_name) signing in itself, and one without them staying off
-// (in child processes: the probe's state is global). The mod has no options page of the older kind (mkw_mod_page) and
-// no settings tab: it exports mkw_plugin_init and mkw_ui_init only and never calls settings_tab.
+// (in child processes: the probe's state is global). The mod's options page of the older kind (mkw_mod_page) only
+// says where the options are (#46), and it has no settings tab: it exports mkw_plugin_init, mkw_ui_init and
+// mkw_mod_page only and never calls settings_tab.
 // The mode (docs/native-ui/PHASE3-MOD-ONLINE.md section 6.1): the tables above have no "ui" extension, so each of
 // those starts is direct, as before the extension existed; a table whose extension gives the fake "ui" table
 // (fake_ui.h) is native: the mod's pages are registered when init returns, the runtime's mkw_ui_init call that follows
@@ -158,6 +159,57 @@ static void read_kregs(const char *npln_c) {
     assert(g_n_expected > 0);
 }
 
+// The classic start screen's Options page (src/ui/mod_page.c, #46): a heading, a text and a note, each from the first
+// catalog of the chain that has it (the language, its base language, en.json; "" is untranslated), else the English
+// of the source.
+static char g_page_out[3][1024];
+static int g_page_calls;
+static void page_heading(const char *t) { snprintf(g_page_out[0], sizeof g_page_out[0], "%s", t), g_page_calls++; }
+static void page_text(const char *t) { snprintf(g_page_out[1], sizeof g_page_out[1], "%s", t), g_page_calls++; }
+static void page_note(int kind, const char *t) {
+    assert(kind == MKW_NOTE_INFO);
+    snprintf(g_page_out[2], sizeof g_page_out[2], "%s", t), g_page_calls++;
+}
+
+static void write_text(const char *path, const char *text) {
+    FILE *f = fopen(path, "wb");
+    assert(f);
+    fputs(text, f);
+    fclose(f);
+}
+
+static void test_mod_page(void *so, const char *dir) {
+    MkwModPage mod_page = (MkwModPage)dlsym(so, "mkw_mod_page");
+    assert(mod_page);
+    char path[600];
+    snprintf(path, sizeof path, "%s/i18n", dir);
+    assert(!mkdir(path, 0755));
+    snprintf(path, sizeof path, "%s/i18n/pt.json", dir);
+    write_text(path, "\xEF\xBB\xBF{ \"other\": \"x\\\"y\", \"modpage.title\": \"Op\\u00e7\\u00f5es \\ud83c\\udfc1\", "
+                     "\"modpage.body\": \"\" }\n");
+    snprintf(path, sizeof path, "%s/i18n/en.json", dir);
+    write_text(path, "{\"modpage.body\": \"Body from en.json\"}");
+
+    MkwPage page = {.size = sizeof page, .version = MKW_PLUGIN_API_VERSION, .mod_dir = dir, .mod_name = "mkwmp",
+                    .language = "pt-BR", .opened = 1, .heading = page_heading, .text = page_text, .note = page_note};
+    mod_page(&page);
+    assert(g_page_calls == 3);
+    assert(!strcmp(g_page_out[0], "Op\xC3\xA7\xC3\xB5" "es \xF0\x9F\x8F\x81"));   // pt.json (pt-BR's base), decoded
+    assert(!strcmp(g_page_out[1], "Body from en.json"));                         // "" in pt.json: untranslated
+    assert(strstr(g_page_out[2], "Settings > General > Interface > New (preview)"));   // in no catalog: the source's
+
+    page.opened = 0, page.language = "../pt";   // not a language code: English, and no file outside i18n/ is read
+    mod_page(&page);
+    assert(!strcmp(g_page_out[0], "The options are in the new interface"));
+    assert(!strcmp(g_page_out[1], "Body from en.json"));
+
+    page.size = offsetof(MkwPage, note);   // a runtime whose page has no note: nothing is drawn
+    g_page_calls = 0;
+    mod_page(&page);
+    assert(!g_page_calls);
+    printf("mkw_mod_page: the classic start screen's page reads the catalogs' chain\n");
+}
+
 int main(int argc, char **argv) {
     if (argc != 3) { fprintf(stderr, "usage: %s mkwmp.so npln.c\n", argv[0]); return 2; }
     read_kregs(argv[2]);
@@ -184,7 +236,7 @@ int main(int argc, char **argv) {
     MkwPluginInit init = (MkwPluginInit)dlsym(so, "mkw_plugin_init");
     assert(init);
     assert(!dlsym(so, "npln_register") && !dlsym(so, "g_rt"));   // nothing else is exported
-    assert(!dlsym(so, "mkw_mod_page"));                            // no options page of the older kind
+    test_mod_page(so, dir);                                        // the classic start screen's page (#46)
     MkwUiInit ui_init = (MkwUiInit)dlsym(so, "mkw_ui_init");        // the "ui" extension's entry (mkw_ui.h)
     assert(ui_init);
 

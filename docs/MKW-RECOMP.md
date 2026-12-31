@@ -81,7 +81,8 @@ The game folder is the one holding `mkw.exe` on Windows (unless you chose anothe
 
 ## 4. Turn on the new interface and the mod
 
-The mod's pages live in mkw-recomp's **new** interface, which is off by default in 0.1.21:
+The mod's pages live in mkw-recomp's **new** interface, which is off by default (0.1.21 to 0.1.29 at least). On the
+classic start screen, **Mods › MKWRecompMP › Options** only says how to turn it on:
 
 1. Start mkw-recomp. If the start screen offers the new interface (**Try it**), take it. Otherwise open
    **Settings › General › Interface** and choose **New (preview)**.

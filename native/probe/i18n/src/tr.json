@@ -260,5 +260,8 @@
  "inf.e.no_such": "Burada böyle bir oyuncu etiketi yok.",
  "inf.e.name_taken": "Bu oyuncu etiketi alınmış. Başka birini seç.",
  "inf.e.banned": "Bu oyuncu etiketi yasaklandı.",
- "inf.e.pin": "PIN altı rakamdan oluşur."
+ "inf.e.pin": "PIN altı rakamdan oluşur.",
+ "modpage.title": "Seçenekler yeni arayüzde",
+ "modpage.body": "MKWRecompMP'nin seçenekleri (hesabın, ses ve kamera, bildirimler, hile önleme ve güncellemeler) mkw-recomp'un yeni arayüzünün sayfalarıdır. Bu başlangıç ekranı onları gösteremez.",
+ "modpage.how": "Ayarlar > Genel > Arayüz > Yeni (önizleme) ile aç: başlangıç ekranı onunla yeniden başlar. Sonra Modlar > MKWRecompMP > Seçenekler'i aç."
 }

@@ -259,5 +259,8 @@
  "inf.e.no_such": "Diesen Gamertag gibt es hier nicht.",
  "inf.e.name_taken": "Dieser Gamertag ist vergeben. Wähle einen anderen.",
  "inf.e.banned": "Dieser Gamertag ist gesperrt.",
- "inf.e.pin": "Eine PIN hat sechs Ziffern."
+ "inf.e.pin": "Eine PIN hat sechs Ziffern.",
+ "modpage.title": "Die Optionen sind in der neuen Oberfläche",
+ "modpage.body": "Die Optionen von MKWRecompMP (dein Konto, Sprache und Kamera, Benachrichtigungen, Anti-Cheat und Updates) sind Seiten der neuen Oberfläche von mkw-recomp. Dieser Startbildschirm kann sie nicht anzeigen.",
+ "modpage.how": "Schalte sie ein unter Einstellungen > Allgemein > Oberfläche > Neu (Vorschau): Der Startbildschirm startet darin neu. Öffne dann Mods > MKWRecompMP > Optionen."
 }

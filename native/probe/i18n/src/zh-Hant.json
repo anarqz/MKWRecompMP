@@ -260,5 +260,8 @@
  "inf.e.no_such": "這裡沒有這個玩家代號。",
  "inf.e.name_taken": "該玩家代號已被使用。請另選一個。",
  "inf.e.banned": "該玩家代號已被停權。",
- "inf.e.pin": "PIN 為六位數字。"
+ "inf.e.pin": "PIN 為六位數字。",
+ "modpage.title": "選項位於新版介面中",
+ "modpage.body": "MKWRecompMP 的選項（帳號、語音和攝影機、通知、反作弊和更新）是 mkw-recomp 新版介面中的頁面。此啟動畫面無法顯示它們。",
+ "modpage.how": "請在 設定 > 一般 > 介面 > 新版（預覽） 中開啟：啟動畫面會以新版介面重新啟動。然後開啟 模組 > MKWRecompMP > 選項。"
 }

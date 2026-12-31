@@ -259,5 +259,8 @@
  "inf.e.no_such": "Ce gamertag n'existe pas ici.",
  "inf.e.name_taken": "Ce gamertag est déjà pris. Choisis-en un autre.",
  "inf.e.banned": "Ce gamertag est banni.",
- "inf.e.pin": "Un PIN fait six chiffres."
+ "inf.e.pin": "Un PIN fait six chiffres.",
+ "modpage.title": "Les options sont dans la nouvelle interface",
+ "modpage.body": "Les options de MKWRecompMP (ton compte, la voix et la caméra, les notifications, l'anti-triche et les mises à jour) sont des pages de la nouvelle interface de mkw-recomp. Cet écran d'accueil ne peut pas les afficher.",
+ "modpage.how": "Active-la dans Paramètres > Général > Interface > Nouvelle (aperçu) : l'écran d'accueil redémarre avec elle. Ouvre ensuite Mods > MKWRecompMP > Options."
 }

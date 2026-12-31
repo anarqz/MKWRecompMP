@@ -259,5 +259,8 @@
  "inf.e.no_such": "Esse gamertag não existe aqui.",
  "inf.e.name_taken": "Esse gamertag já está a ser usado. Escolhe outro.",
  "inf.e.banned": "Este gamertag está banido.",
- "inf.e.pin": "Um PIN tem seis algarismos."
+ "inf.e.pin": "Um PIN tem seis algarismos.",
+ "modpage.title": "As opções estão na nova interface",
+ "modpage.body": "As opções do MKWRecompMP (a tua conta, voz e câmara, notificações, anti-batota e atualizações) são páginas da nova interface do mkw-recomp. Este ecrã inicial não as consegue mostrar.",
+ "modpage.how": "Ativa-a em Definições > Geral > Interface > Nova (pré-visualização): o ecrã inicial reinicia nela. Depois abre Mods > MKWRecompMP > Opções."
 }

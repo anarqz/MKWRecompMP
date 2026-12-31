@@ -259,5 +259,8 @@
  "inf.e.no_such": "Nie ma tu takiego gamertaga.",
  "inf.e.name_taken": "Ten gamertag jest zajęty. Wybierz inny.",
  "inf.e.banned": "Ten gamertag jest zbanowany.",
- "inf.e.pin": "PIN ma sześć cyfr."
+ "inf.e.pin": "PIN ma sześć cyfr.",
+ "modpage.title": "Opcje są w nowym interfejsie",
+ "modpage.body": "Opcje MKWRecompMP (twoje konto, głos i kamera, powiadomienia, anty-cheat i aktualizacje) są stronami nowego interfejsu mkw-recomp. Ten ekran startowy nie może ich pokazać.",
+ "modpage.how": "Włącz go w Ustawienia > Ogólne > Interfejs > Nowy (podgląd): ekran startowy uruchomi się w nim ponownie. Następnie otwórz Mody > MKWRecompMP > Opcje."
 }

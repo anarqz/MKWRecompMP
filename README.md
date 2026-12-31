@@ -60,7 +60,7 @@ with friends, voice chat and camera.
 <td width="33%" valign="top">
 <img src="assets/site/art/empty-mods.webp" width="72" alt=""><br>
 <b>Just a mod</b><br>
-Drop it into mkw-recomp's <code>mods</code> folder. Its pages live in mkw-recomp's own menus: Mods › MKWRecompMP › Options, and an Online tab in the game.
+Drop it into mkw-recomp's <code>mods</code> folder. Its pages live in mkw-recomp's own menus, in its new interface (Settings › General › Interface › New): Mods › MKWRecompMP › Options, and an Online tab in the game.
 </td>
 <td width="33%" valign="top">
 <img src="assets/site/art/step-online.webp" width="72" alt=""><br>
@@ -100,7 +100,7 @@ Up to version 2.0.2 the mod was called **MKWMP**: an older version shows under t
 
 1. Download **`mkwmp-mod-<version>.zip`** from the [latest release](https://github.com/anarqz/MKWRecompMP/releases/latest).
 2. Extract it into mkw-recomp's **`mods`** folder, so you get `mods/mkwmp/mod.json`. (Or use mkw-recomp's **Mods › Installed › Import zip**.)
-3. Start mkw-recomp, make sure **MKWRecompMP** is on in Mods, and sign in with Discord in **Mods › MKWRecompMP › Options › Account**. Started from the Infinity Launcher you're signed in already. The official server is chosen for you; the others are in the same place.
+3. Start mkw-recomp and turn on its new interface, where the mod's options are: **Settings › General › Interface › New (preview)** (the classic start screen, mkw-recomp's default, can't show them). Make sure **MKWRecompMP** is on in Mods, and sign in with Discord in **Mods › MKWRecompMP › Options › Account**. Started from the Infinity Launcher you're signed in already. The official server is chosen for you; the others are in the same place.
 4. Press **Play** and go to Online Play.
 
 The step-by-step guide, including how to move over from the old MKWMP launcher with your gamertag and PIN: **[Play MKWRecompMP on mkw-recomp](docs/MKW-RECOMP.md)**.

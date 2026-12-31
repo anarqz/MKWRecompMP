@@ -7,8 +7,9 @@ Produces build/plugin/linux/mkwmp.so (x86_64-linux-gnu) and build/plugin/windows
 plain DLL, not the winmm.dll proxy): the core sources of build.py (minus the winmm loader and the COFF backend, as
 build_linux.py), the plat files of the target (with its HTTP: WinHTTP, or libcurl loaded at run
 time; and its TLS client for the game's ghost transfers: Schannel, or OpenSSL loaded at run time), the plugin's seat client (seatapi.c, seatd.c), the GameChat camera (camera.c, camcodec.c, camlib.c; plugin
-API 3), the chat room on the relay (roomnet.c), the overlay trigger (overlay.c) and src/backend_plugin.c. No options page or
-settings tab: the MKWMP launcher sets everything. Both export only mkw_plugin_init and mkw_ui_init (Linux: a version script, linked with --no-undefined). --test also builds tests/test_plugin.c and runs
+API 3), the chat room on the relay (roomnet.c), the overlay trigger (overlay.c) and src/backend_plugin.c. No settings tab;
+the classic start screen's options page only says where the options are (src/ui/mod_page.c, #46). Both export only
+mkw_plugin_init, mkw_ui_init and mkw_mod_page (Linux: a version script, linked with --no-undefined). --test also builds tests/test_plugin.c and runs
 it against the Linux .so (on a Linux host): a fake MkwPluginApi, no runtime needed. Runs in CI
 (.github/workflows/probe-linux.yml).
 
@@ -71,9 +72,9 @@ PLUGIN_ONLY = ["seatapi.c", "seatd.c", "camera.c", "camcodec.c", "camlib.c", "ch
 PLUGIN_ONLY = PLUGIN_ONLY + ["nnssl.c", "ghost.c"]
 WIN_PLAT = ["plat_win.c", "plat_net_win.c", "plat_http_win.c", "plat_tls_win.c", "plat_tls_name.c"]
 POSIX_HTTP = ["plat_http_posix.c", "plat_tls_posix.c"]
-# the two exports: the plugin API's entry, and the "ui" extension's (mkw_ui.h; the start screen looks for its name in
-# the file before it loads the library)
-VERSION_SCRIPT = "{ global: mkw_plugin_init; mkw_ui_init; local: *; };\n"
+# the exports: the plugin API's entry, the "ui" extension's (mkw_ui.h; the start screen looks for its name in the
+# file before it loads the library), and the classic start screen's options page (mkw_plugin.h; src/ui/mod_page.c)
+VERSION_SCRIPT = "{ global: mkw_plugin_init; mkw_ui_init; mkw_mod_page; local: *; };\n"
 # the native UI: the online core (no plugin API in it) and the registrations through the "ui" extension
 NATIVE_UI = ["online/core.c", "ui/ui.c", "ui/pages.c"]
 # M1, the account: Infinity through its SDK (online/net.c), a server's own accounts (online/own.c), Options > Account with
@@ -153,6 +154,8 @@ PLUGIN_ONLY = PLUGIN_ONLY + ["winepad.c"]
 # the game's codes (Room ID) on the overlay's keyboard: nn::swkbd::ShowKeyboard (swkbdhook.c)
 PLUGIN_ONLY = PLUGIN_ONLY + ["swkbdhook.c"]
 PLUGIN_ONLY = PLUGIN_ONLY + NATIVE_UI
+# the classic start screen's Options page: where the options are, in the mod's catalogs' words (#46)
+PLUGIN_ONLY = PLUGIN_ONLY + ["ui/mod_page.c"]
 # the in-game overlay (src/ingame.h): its C part (the embedded fonts), its C++ parts, and the mod's own Dear ImGui
 INGAME = SRC / "ingame"
 IMGUI = HERE / "third_party" / "imgui"
@@ -273,7 +276,7 @@ def build_windows(zig, version):
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "mkwmp.dll"
     objects = ingame_objects(zig, "x86_64-windows-gnu", out_dir)
-    # only __declspec(dllexport) symbols are exported (mkw_plugin_init, mkw_ui_init), no import library is needed
+    # only __declspec(dllexport) symbols are exported (mkw_plugin_init, mkw_ui_init, mkw_mod_page), no import library is needed
     run([zig, "cc", "-target", "x86_64-windows-gnu", "-shared", "-O2",
          "-Wall", "-Wextra", "-Werror", EMBED, *CORE_FLAGS, f'-DMKWMP_VERSION="{version}"', "-o", str(out)]
         + [source(s) for s in core() + WIN_PLAT + PLUGIN_ONLY + INGAME_C + [BACKEND]] + objects
