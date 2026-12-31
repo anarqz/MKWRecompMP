@@ -48,17 +48,23 @@ static void rt_register_host(uint64_t a, void (*fn)(Cpu *)) { hosts_at[(a - PAGE
 
 #include "race_scene.inc"
 
-// each argument is a node that starts; after each: d driving, c the course is on screen, t time trial, - none of them
+// each argument is a node that starts; after each: d driving, c the course is on screen, t time trial, - none of them.
+// With -k first: k when the between-races cleanup came due (taken at once, as one frame would), else .
 int main(int argc, char **argv) {
     for (int k = 0; k < RT_RACE_EVENTS && version.race_events[k].name; k++) mem[(S(k) + 80) / 8] = 0x5000u + (unsigned)k;
     race_scene_host(PAGE), race_scene_init(PAGE);
-    for (int i = 1; i < argc; i++) {
+    int clean = argc > 1 && !strcmp(argv[1], "-k");
+    for (int i = 1 + clean; i < argc; i++) {
         int k = 0;
         while (k < RT_RACE_EVENTS && version.race_events[k].name && strcmp(version.race_events[k].name, argv[i])) k++;
         if (k == RT_RACE_EVENTS || !version.race_events[k].name) return 3;
         Cpu c = {{0}};
         hosts_at[(mem[(S(k) + 80) / 8] - PAGE - RT_RACE_HOST) / 0x10](&c);
         if (called != 0x5000u + (unsigned)k) return 4;   // the class's own method runs in any case
+        if (clean) {
+            printf("%s ", race_scene_clean_take() ? "k" : ".");
+            continue;
+        }
         int any = race_scene_on() || race_scene_course() || race_scene_time_trial();
         printf("%s%s%s%s ", race_scene_on() ? "d" : "", race_scene_course() ? "c" : "", race_scene_time_trial() ? "t" : "",
                any ? "" : "-");
@@ -106,6 +112,21 @@ def test_a_grand_prix_is_a_race_from_its_countdown(exe: Path) -> None:
     nodes = ["TitleMenuMain", "PartsSelectEx", "GrandprixListup", "IntoRace2", "WaitIntroMovie", "IsSequenceFlag",
              "ChatUIReady", "ReadyRace"]  # fmt: skip
     assert after(exe, *nodes) == ["-", "-", "-", "-", "-", "dc", "c", "-"]
+
+
+def test_the_between_races_cleanup_comes_due_at_a_finish_and_a_load(exe: Path) -> None:
+    # a Grand Prix: due as its intro arms (the previous course goes), not at the countdown, at its finish (out of the
+    # race), and at the next race's ReadyRace; taken once each
+    nodes = ["TitleMenuMain", "PartsSelectEx", "GrandprixListup", "IntoRace2", "WaitIntroMovie", "IsSequenceFlag",
+             "ChatUIReady", "ReadyRace"]  # fmt: skip
+    assert after(exe, "-k", *nodes) == [".", ".", ".", ".", "k", ".", "k", "k"]
+    # free roam's own load and its end
+    nodes = ["PartsSelectEx", "ReadyFreeRun", "IntoRace2", "ChatUIReady", "ReturnToTitleMenu"]
+    assert after(exe, "-k", *nodes) == [".", "k", ".", ".", "k"]
+    # free roam from the title menu: no load node of its own, due when it ends
+    assert after(exe, "-k", "TitleMenuMain", "IntoRace2", "ReturnToTitleMenu") == [".", ".", "k"]
+    # menus alone never ask for it
+    assert after(exe, "-k", "TitleMenuMain", "MenuTimeAttackMain", "TitleMenuMain") == [".", ".", "."]
 
 
 def test_the_time_trial_from_its_menu_to_the_title(exe: Path) -> None:

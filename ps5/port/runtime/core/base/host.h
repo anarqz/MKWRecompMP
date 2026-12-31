@@ -389,6 +389,7 @@ void lod_distance_host(uint64_t patch_page);               // lod_distance.c: re
 void lod_distance_init(uint64_t patch_page);               // MKWMP_DETAIL_DISTANCE, live (a vtable slot), and set lodread
 int race_scene_on(void);                                   // the game is in a race (game.c: 20 and 15 fps only there)
 int race_scene_clean_take(void);                           // 1 once when a race ends or a course map/load begins
+void race_scene_clean_again(void);                         // due again (vk_texture_scene_clean found its lock busy)
 int race_scene_course(void);       // the course is on screen: a race, its standings after the finish, free roam
 int race_scene_time_trial(void);   // between the time trial's menu and the title menu, VS or the return to the title
 // ---- boot (boot.c, main.c)

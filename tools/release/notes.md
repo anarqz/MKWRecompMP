@@ -7,6 +7,7 @@
 **PS5**
 
 - **More free memory in long sessions.** The game's memory is packed more tightly as you play, so long sessions are less likely to run low. Thanks to DrFedarov, who tested it on a PS5. If you see problems, `MKWMP_PS5_COMPACT_PART=0` turns it off.
+- **The last course's textures are cleared between races.** The cleanup meant to run after each race never did. Now the textures of the course you just left are freed before the next one loads.
 
 **Servers**
 

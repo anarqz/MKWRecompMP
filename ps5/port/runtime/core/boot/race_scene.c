@@ -20,7 +20,14 @@ static volatile int in_race, on_course, armed, free_armed, title_armed, time_tri
 static uint64_t orig[RT_RACE_EVENTS];   // each patched class's own start method
 
 int race_scene_on(void) { return __atomic_load_n(&in_race, __ATOMIC_RELAXED); }
+
+// (ps5) The between-races cleanup (gfx/vk/tex/vk_tex_evict.c vk_texture_scene_clean, taken once a frame by
+// vk_mem_log.c's system_pressure): due when a race ends (in a race, then out of it: the finish's ChatUIReady, a menu, a
+// leave) and when a course's map or free roam's load begins (ARM, FREE_ARM), so the finished course's idle textures and
+// dead render targets go before the next course allocates its own. Nothing set it until 31/12/2026: the cleanup never
+// ran on the PS5.
 int race_scene_clean_take(void) { return __atomic_exchange_n(&clean_due, 0, __ATOMIC_ACQ_REL); }
+void race_scene_clean_again(void) { __atomic_store_n(&clean_due, 1, __ATOMIC_RELEASE); }   // the lock was busy: next frame
 
 // (MKWMP, mkw-recomp 10cb8b17) The course is on screen: a race and, after its finish (ChatUIReady), the standings over
 // the course with its HUD, until the next node that arms or leaves. Free roam counts too.
@@ -49,6 +56,7 @@ static void node_start(Cpu *c, int k) {
     if (in_race) on_course = 1;
     else if (role == RT_RACE_ARM || role == RT_RACE_LEAVE || role == RT_RACE_FREE_ARM) on_course = 0;
     if (in_race != was) rt_log("race: %s at the start of %s", in_race ? "in a race" : "out of the race", e->name);
+    if ((was && !in_race) || role == RT_RACE_ARM || role == RT_RACE_FREE_ARM) race_scene_clean_again();
     rt_call(c, orig[k], 8, c->x[0], c->x[1], c->x[2], c->x[3], c->x[4], c->x[5], c->x[6], c->x[7]);
 }
 
