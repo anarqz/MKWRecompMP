@@ -58,7 +58,9 @@
 //     mkwmp= loader= recomp= game= name= account= lobby= online= mesh= ...
 //   room: lobby=<uuid|?> ussid=<n|?> uid=<uuid|?> host=<1|0|?> players=<n|~n|?> ussids=<a,b,c|?> age_ms=<n|?>
 //         the lobby's own numbers (its log: "room order lobby=<uuid> ... by_ussid=3*:<uid>,..."); host=1 when ours
-//         is the first of the (ascending) ussids. uid is always there once the player's name is known (uuid5 of it,
+//         is the first of the ussids, which come in join order: the mesh host (a seat server before npln-protocol
+//         314f925 sent them ascending, so host= was then the lowest ussid, not the mesh host). uid is always there once
+//         the player's name is known (uuid5 of it,
 //         as the lobby derives it); the rest only when the seat reply carried a "room" object (seat.c), else "?"
 //         and players is "~n" from the Pia endpoints or "?". age_ms: the crash's UTC time minus the room's "at"
 //         (when the lobby reported it; the server's clock against this PC's, so it can be negative); from a
