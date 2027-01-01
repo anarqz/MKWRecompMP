@@ -68,8 +68,12 @@
 // its option's race id, which the message carries ((type, id) per option; 0x1d25c50) and every game races (a course id
 // is laps, as the game's own Random always was). After the game's own draw and send the host writes:
 //   - one road of the three the game drew (the current area's CourseEx roads, as the game shows them), the intermission;
-//   - for the other two slots a course in each road's destination (what Classic VS showed there), its layout by weight:
-//     the base layout, and the layouts of kBoosted (coursevote.c) as often as it; another area when two share one;
+//   - for the other two slots (2.2.1) one course in a destination of the other roads (what Classic VS showed there) and
+//     one from anywhere, an area with added layouts twice as likely; no area raced lately (COURSEVOTE_KEEP_RACED) nor
+//     shown in the host's last COURSEVOTE_OFFERED_VOTES votes while others are left (a destination like that gives its
+//     place to one from anywhere); the layout: the base one half the time, the added ones the other half by the
+//     game's weights (2.2.0 had only the community's batch 1 there);
+//   - the road: one whose destination no other road shares, and neither raced lately nor shown lately when one can;
 //   - Random: the game's own when it is a course of an area not shown (it draws only AdditionalCourseAttachments:
 //     0x1dcd200 without its flag, so it is where the added layouts come from today), else an added layout of another
 //     area by the game's weights;
@@ -97,6 +101,7 @@ enum {
     COURSEVOTE_DREW_MS = 60000,    // a draw this recent is this vote's
     COURSEVOTE_KEEP_RACED = 8,     // the newest races a repeated draw leaves out (at least 9 courses must be left)
     COURSEVOTE_RANDOM_TRIES = 24,  // draws again for a copied Random: (3/4)^24, 1 vote in 1000, keeps the copy (4 on average)
+    COURSEVOTE_OFFERED_VOTES = 2,  // the host's last votes whose courses the next one avoids (2.2.1; at most 4)
 };
 
 // Hook both nodes (1: at least the draw). Call once the game's code is loaded, while hooks can still go in.
@@ -134,15 +139,25 @@ void coursevote_uncut(uint8_t *list, const struct coursevote_cut *u);
 int coursevote_random_copy(const uint8_t *const opt[4]);
 
 // The vote the host writes, from the game's own draw (draw[0..2] the current area's roads, draw[3] its Random) and the
-// newest raced ids (recent, newest first): opt[] the four race ids, road the slot (0..2) of the intermission (-1 with
-// no_road), random_game 1 when Random is the game's own. build: GAME_180 or GAME_190 (their tables). rng: xorshift32
-// state. 1 when composed; 0 when the draw is not the current area's roads in that build's table (the game's vote stays).
+// newest raced ids (recent, newest first), and `offered`, the areas (a mask of area indices) the host's last votes
+// showed: opt[] the four race ids, road the slot (0..2) of the intermission (-1 with no_road), random_game 1 when
+// Random is the game's own, shown the areas slots 0..2 show (a road: its destination), for the next votes' `offered`.
+// build: GAME_180 or GAME_190 (their tables). rng: xorshift32 state. 1 when composed; 0 when the draw is not the
+// current area's roads in that build's table (the game's vote stays).
 struct coursevote_plan {
     uint32_t opt[4];
     int road, random_game;
+    uint32_t shown;
 };
-int coursevote_compose(int build, const uint32_t draw[4], const uint32_t *recent, int n_recent, int no_road,
-                       uint32_t *rng, struct coursevote_plan *out);
+int coursevote_compose(int build, const uint32_t draw[4], const uint32_t *recent, int n_recent, uint32_t offered,
+                       int no_road, uint32_t *rng, struct coursevote_plan *out);
+// The areas of the host's last COURSEVOTE_OFFERED_VOTES votes (their plans' `shown`), for coursevote_compose
+struct coursevote_offered {
+    uint32_t shown[4];
+    int next;
+};
+uint32_t coursevote_offered_mask(const struct coursevote_offered *o);
+void coursevote_offered_add(struct coursevote_offered *o, uint32_t shown);
 // The 2.1.x guests' rule: 1 when a vote must have no road, i.e. transition is on and a 2.1.x guest would have Classic VS
 // on after last_raced (2.1.2's hash; 0, nothing raced yet, counts as on).
 int coursevote_no_road(int transition, uint32_t last_raced);

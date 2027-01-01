@@ -72,22 +72,6 @@ int coursevote_random_copy(const uint8_t *const opt[4]) {
 }
 
 // ---- the vote the host writes (coursevote.h): pure, on the tables of vote_courses.c
-// The layouts that come up in the two courses as often as their area's base layout (the community's batch 1,
-// 2026-12-31: "Airship Fortress 2, Salty Salty Speedway 2, SNES Mario Circuit 2, Shy Guy Bazaar 2"; each one's
-// DispName is "ルート2"). Every other added layout keeps weight 0 there and comes up through Random, as in the game.
-static const uint32_t kBoosted[] = {
-    3518314155u,   // Race_AirshipFortress_B_00
-    1491363190u,   // Race_LagoonCity_B_00 (Salty Salty Speedway)
-    1161979908u,   // Race_ShyGuyBazaar_B_00
-    2522633878u,   // Race_SFCMarioCircuit_B_00 (its base layout is G)
-};
-
-static int boosted(uint32_t id) {
-    for (size_t i = 0; i < sizeof kBoosted / sizeof kBoosted[0]; i++)
-        if (kBoosted[i] == id) return 1;
-    return 0;
-}
-
 static uint32_t next_rng(uint32_t *s) {   // xorshift32
     uint32_t x = *s ? *s : 0x9e3779b9u;
     x ^= x << 13, x ^= x >> 17, x ^= x << 5;
@@ -111,12 +95,14 @@ static int area_of(const struct vote_area *ar, uint32_t id) {   // the area of a
     return -1;
 }
 
-// One layout of area a: shown = the two courses (the base layout and the boosted ones, alike), else Random's (the added
-// layouts by the game's weight, as 0x1dcd200 draws them; the base layout when the area has none)
+// One layout of area a: shown = the two courses (2.2.1: the base layout half the time, the added layouts the other half
+// by the game's weights), else Random's (the added layouts by the game's weight, as 0x1dcd200 draws them; the base
+// layout when the area has none)
 static uint32_t pick_layout(const struct vote_area *ar, int a, int shown, uint32_t *rng) {
-    uint32_t w[VOTE_MAX_LAYOUTS], total = 0;
+    uint32_t w[VOTE_MAX_LAYOUTS], total = 0, added = 0;
+    for (int k = 1; k < ar[a].n; k++) added += ar[a].weight[k];
     for (int k = 0; k < ar[a].n; k++) {
-        w[k] = shown ? (!k || boosted(ar[a].id[k]) ? 100u : 0u) : (k ? ar[a].weight[k] : ar[a].n == 1 ? 100u : 0u);
+        w[k] = shown ? (k ? ar[a].weight[k] : added ? added : 100u) : (k ? ar[a].weight[k] : ar[a].n == 1 ? 100u : 0u);
         total += w[k];
     }
     if (!total) return ar[a].id[0];
@@ -128,23 +114,35 @@ static uint32_t pick_layout(const struct vote_area *ar, int a, int shown, uint32
     return ar[a].id[0];
 }
 
-// An area not in `used`: preferably with added layouts (Random's kind) and not raced lately; -1 when every area is used
-static int pick_area(const struct vote_area *ar, uint32_t used, uint32_t recent, int with_added, uint32_t *rng) {
-    for (int pass = 0; pass < 3; pass++) {
-        int cand[VOTE_AREA_COUNT], n = 0;
+// An area of `among` (a mask) not in `used`, in tiers: first one neither raced lately (`recent`) nor offered in the
+// host's last votes (`offered`), then one not raced lately, then any. with_added: 1 (Random's kind) takes an area
+// with added layouts first of all; 2 (the course from anywhere) makes such an area twice as likely; 0 picks evenly.
+// -1 when every area of `among` is used.
+static int pick_area(const struct vote_area *ar, uint32_t among, uint32_t used, uint32_t recent, uint32_t offered,
+                     int with_added, uint32_t *rng) {
+    for (int pass = 0; pass < 4; pass++) {
+        int cand[VOTE_AREA_COUNT];
+        uint32_t w[VOTE_AREA_COUNT], total = 0;
+        int n = 0;
         for (int a = 0; a < VOTE_AREA_COUNT; a++) {
-            if (used >> a & 1) continue;
-            if (pass < 2 && recent >> a & 1) continue;
-            if (pass < 1 && with_added && ar[a].n < 2) continue;
-            cand[n++] = a;
+            if (!(among >> a & 1) || used >> a & 1) continue;
+            if (pass < 1 && offered >> a & 1) continue;
+            if (pass < 3 && recent >> a & 1) continue;
+            if (pass < 2 && with_added == 1 && ar[a].n < 2) continue;
+            cand[n] = a, w[n] = with_added == 2 && ar[a].n > 1 ? 2u : 1u, total += w[n], n++;
         }
-        if (n) return cand[next_rng(rng) % (uint32_t)n];
+        if (!n) continue;
+        uint32_t r = next_rng(rng) % total;
+        for (int i = 0; i < n; i++) {
+            if (r < w[i]) return cand[i];
+            r -= w[i];
+        }
     }
     return -1;
 }
 
-int coursevote_compose(int build, const uint32_t draw[4], const uint32_t *recent, int n_recent, int no_road,
-                       uint32_t *rng, struct coursevote_plan *out) {
+int coursevote_compose(int build, const uint32_t draw[4], const uint32_t *recent, int n_recent, uint32_t offered,
+                       int no_road, uint32_t *rng, struct coursevote_plan *out) {
     memset(out, 0, sizeof *out);
     out->road = -1;
     const struct vote_area *ar = areas_for(build);
@@ -160,31 +158,60 @@ int coursevote_compose(int build, const uint32_t draw[4], const uint32_t *recent
         int a = area_of(ar, recent[i]), rd = a < 0 ? road_of(recent[i]) : -1;
         if (a >= 0 || rd >= 0) lately |= 1u << (a >= 0 ? a : VOTE_ROADS[rd].to);
     }
-    if (!no_road) {   // the intermission: one of the three roads, one whose destination the other two do not share
-        int k = (int)(next_rng(rng) % 3u);
-        for (int t = 0; t < 3; t++) {
-            int j = (k + t) % 3, o1 = (j + 1) % 3, o2 = (j + 2) % 3;
-            if (to[j] != to[o1] && to[j] != to[o2]) { k = j; break; }
-        }
+    if (!no_road) {   // the intermission: one of the three roads, one whose destination the other two do not share and,
+                      // better still, neither raced lately nor offered in the host's last votes (2.2.1)
+        int k = (int)(next_rng(rng) % 3u), found = 0;
+        for (int pass = 0; pass < 2 && !found; pass++)
+            for (int t = 0; t < 3; t++) {
+                int j = (k + t) % 3, o1 = (j + 1) % 3, o2 = (j + 2) % 3;
+                if (to[j] == to[o1] || to[j] == to[o2]) continue;
+                if (!pass && (lately | offered) >> to[j] & 1) continue;
+                k = j, found = 1;
+                break;
+            }
         out->road = k, out->opt[k] = draw[k];
         used |= 1u << to[k];
     }
-    for (int i = 0; i < 3; i++) {   // the courses: the other roads' destinations, as Classic VS showed them
-        if (i == out->road) continue;
-        int a = used >> to[i] & 1 ? pick_area(ar, used, lately, 0, rng) : to[i];
+    // the courses (2.2.1): one in a destination of the other roads (what Classic VS showed there), one from anywhere;
+    // which slot gets which, at random; with no_road the third one a destination again. A destination raced lately or
+    // offered in the host's last votes gives its place to one from anywhere.
+    const uint32_t all = (1u << VOTE_AREA_COUNT) - 1u;
+    uint32_t beside = 0;
+    for (int i = 0; i < 3; i++)
+        if (i != out->road) beside |= 1u << to[i];
+    beside &= ~(lately | offered);
+    int slots[3], n = 0;
+    for (int i = 0; i < 3; i++)
+        if (i != out->road) slots[n++] = i;
+    if (n >= 2 && next_rng(rng) & 1) { int s = slots[0]; slots[0] = slots[1], slots[1] = s; }
+    for (int j = 0; j < n; j++) {
+        int a = j == 1 ? -1 : pick_area(ar, beside, used, lately, offered, 0, rng);
+        if (a < 0) a = pick_area(ar, all, used, lately, offered, 2, rng);
         if (a < 0) return 0;
-        out->opt[i] = pick_layout(ar, a, 1, rng);
+        out->opt[slots[j]] = pick_layout(ar, a, 1, rng);
         used |= 1u << a;
     }
     int ga = area_of(ar, draw[3]);   // Random: the game's own when it is a course of an area not shown (not a copy)
     if (ga >= 0 && !(used >> ga & 1)) {
         out->opt[3] = draw[3], out->random_game = 1;
     } else {
-        int a = pick_area(ar, used, lately, 1, rng);
+        int a = pick_area(ar, all, used, lately, 0, 1, rng);
         if (a < 0) return 0;
         out->opt[3] = pick_layout(ar, a, 0, rng);
     }
+    out->shown = used & ~(1u << VOTE_ROADS[r[0]].from);   // the areas the three slots show (the road: its destination)
     return 1;
+}
+
+uint32_t coursevote_offered_mask(const struct coursevote_offered *o) {
+    uint32_t m = 0;
+    for (int i = 0; i < COURSEVOTE_OFFERED_VOTES; i++) m |= o->shown[i];
+    return m;
+}
+
+void coursevote_offered_add(struct coursevote_offered *o, uint32_t shown) {
+    int i = o->next < 0 || o->next >= COURSEVOTE_OFFERED_VOTES ? 0 : o->next;
+    o->shown[i] = shown, o->next = (i + 1) % COURSEVOTE_OFFERED_VOTES;
 }
 
 int coursevote_no_road(int transition, uint32_t last_raced) {
@@ -262,6 +289,9 @@ static volatile int32_t g_drawing;   // the host's lists are cut (draw): not thi
 static int g_send_ok;      // coursevote_install: the vote the host writes is on for this build (its guards hold)
 static int g_transition;   // the 2.1.x guests' rule (coursevote_no_road): Alpha builds, MKWMP_VOTE_TRANSITION
 static uint32_t g_rng;
+static struct coursevote_offered g_offered;   // the areas of the votes this game wrote last (coursevote_compose)
+static uint64_t g_page_ms;   // when the vote page last laid its buttons out (hook_card)
+static int g_card_on;        // the page's hook is in (coursevote_install)
 // The vote this game wrote and sent: its SendVoteElection node, when, and the four race ids (its own vote node checked
 // against them in hook_vote)
 static struct { uint64_t node, ms; uint32_t opt[OPTIONS]; int fixed; } g_auth;
@@ -370,6 +400,96 @@ static void send_options(Cpu *c, const struct game_addrs *a, uint64_t node) {
     guest_scratch_end(c, saved);
 }
 
+// The host's newest raced ids, newest first (at most COURSEVOTE_KEEP_RACED), and the newest one in *last (0: none)
+static int read_recent(const struct game_addrs *a, uint32_t recent[COURSEVOTE_KEEP_RACED], uint32_t *last) {
+    uint64_t g = rd64(at(a->re_global));
+    const uint8_t *raced = g ? at(rd64(at(g + a->cv_raced))) : NULL;
+    int n = 0;
+    *last = 0;
+    if (raced && sane(raced) && plat_mem_readable(at(rd64(raced + L_ITEMS))) >= 4 * (size_t)rds32(raced + L_CAP)) {
+        int32_t cap = rds32(raced + L_CAP), head = rds32(raced + L_HEAD), count = rds32(raced + L_COUNT);
+        const uint8_t *items = at(rd64(raced + L_ITEMS));
+        for (int32_t i = count - 1; i >= 0 && n < COURSEVOTE_KEEP_RACED; i--)
+            recent[n++] = rd32(items + 4 * (size_t)((head + i) % cap));
+        *last = n ? recent[0] : 0;
+    }
+    return n;
+}
+
+// ---- the vote sent once (gameaddrs.h vl_*, 2.2.1). The game's vote send looks its message up by hash (vl_fn) before
+// it reads any option; inside a draw of the host's vote that lookup writes the host's vote into the options, so the
+// game's one message carries it and no guest ever sees the game's own draw. What the write needs that takes guest calls
+// (the host, the way, the raced list) is got before the draw: the lookup itself calls nothing of the game's.
+static uint64_t g_orig_lookup;
+static int g_lookup_ok;   // coursevote_install: the lookup's hook is in
+static struct {
+    int on, wrote, refused, odd;   // on: this draw's full send gets the host's vote; what came of it
+    uint64_t node;
+    uint32_t recent[COURSEVOTE_KEEP_RACED], drew[OPTIONS], mode, flags;
+    int n, no_road;
+    struct coursevote_plan p;
+} g_pend;
+
+// Before a draw (guest calls: the caller keeps its registers): whether its send gets the host's vote
+static void prepare(Cpu *c, const struct game_addrs *a, uint64_t node) {
+    memset(&g_pend, 0, sizeof g_pend);
+    if (!g_lookup_ok || !g_send_ok || !online_host(c, a) || !plain_way(c, a, &g_pend.mode, &g_pend.flags)) return;
+    uint32_t last;
+    g_pend.n = read_recent(a, g_pend.recent, &last);
+    g_pend.no_road = coursevote_no_road(g_transition, last);
+    if (!g_rng) g_rng = (uint32_t)plat_ms() * 2654435761u | 1u;
+    g_pend.node = node, g_pend.on = 1;
+}
+
+// Inside the lookup, from the vote send (x30 vl_ret): its option pointers (x25, x22, x23, [x29+0x60]) are the node's;
+// when all four hold a course, compose from them and write the host's vote through them. Guest memory only.
+static void pend_write(Cpu *c, const struct game_addrs *a) {
+    if (plat_mem_readable(at(c->x[1])) < 4 || rd32(at(c->x[1])) != 0x92a5f285u) return;
+    if (plat_mem_readable(at(c->x[29] + 0x60)) < 8) return;
+    const uint64_t gen = rd64(at(g_pend.node + a->cv_gen));
+    const uint64_t reg[OPTIONS] = {c->x[25], c->x[22], c->x[23], rd64(at(c->x[29] + 0x60))};
+    uint32_t opt[OPTIONS];
+    for (int i = 0; i < OPTIONS; i++) {
+        if (!gen || !reg[i] || plat_mem_readable(at(reg[i])) < 12 || rd64(at(gen + a->cv_options + 8 * (unsigned)i)) != reg[i]) {
+            g_pend.odd = 1;   // not this node's options: left as they are
+            return;
+        }
+        opt[i] = rd32(at(reg[i]) + 4);
+        if (!opt[i]) return;   // a slot without a course: the draw goes again, and so does its send
+    }
+    memcpy(g_pend.drew, opt, sizeof opt);
+    if (!coursevote_compose(a->build, opt, g_pend.recent, g_pend.n, coursevote_offered_mask(&g_offered), g_pend.no_road,
+                            &g_rng, &g_pend.p)) {
+        g_pend.refused = 1;
+        return;
+    }
+    for (int i = 0; i < OPTIONS; i++) {   // as the game writes every option: type 0, the race at +4 and +8
+        uint8_t *o = at(reg[i]);
+        wr32(o, 0), wr32(o + 4, (int32_t)g_pend.p.opt[i]), wr32(o + 8, (int32_t)g_pend.p.opt[i]);
+    }
+    g_pend.wrote = 1;
+}
+
+static void hook_lookup(Cpu *c) {
+    const struct game_addrs *a = g_a;
+    if (a && g_pend.on && !g_pend.wrote && c->x[30] == a->vl_ret) pend_write(c, a);
+    c->x[0] = guesthook_original(c, g_orig_lookup);
+}
+
+// After a draw whose send carried the host's vote: the same bookkeeping as author's
+static void pend_done(uint64_t node, uint32_t opt[OPTIONS]) {
+    const struct coursevote_plan *p = &g_pend.p;
+    memcpy(opt, p->opt, sizeof p->opt);
+    g_auth.node = node, g_auth.ms = plat_ms(), g_auth.fixed = 0;
+    memcpy(g_auth.opt, p->opt, sizeof g_auth.opt);
+    coursevote_offered_add(&g_offered, p->shown);
+    say("wrote the vote into the game's own send: %08x %08x %08x %08x (%s; Random %s; mode %u, flags %08x; the game "
+        "drew %08x %08x %08x %08x)", p->opt[0], p->opt[1], p->opt[2], p->opt[3],
+        p->road < 0 ? "no road: 2.1.x guests' Classic VS" : p->road == 0 ? "road in slot 1" :
+        p->road == 1 ? "road in slot 2" : "road in slot 3", p->random_game ? "the game's" : "picked", g_pend.mode,
+        g_pend.flags, g_pend.drew[0], g_pend.drew[1], g_pend.drew[2], g_pend.drew[3]);
+}
+
 // After the game's own draw and send (all four options there): write the vote (2 courses, 1 road, Random a course) into
 // the node's options and send it again. 1 when written and sent; 0 leaves the game's (the caller then goes on as
 // before 2.2.0). opt: the options after it.
@@ -380,21 +500,13 @@ static int author(Cpu *c, const struct game_addrs *a, uint64_t node, uint32_t op
         say("the vote is the game's: mode %u, flags %08x (another rule's, or a room's own way)", mode, flags);
         return 0;
     }
-    uint64_t g = rd64(at(a->re_global)), gen = rd64(at(node + a->cv_gen));
-    const uint8_t *raced = g ? at(rd64(at(g + a->cv_raced))) : NULL;
+    uint64_t gen = rd64(at(node + a->cv_gen));
     uint32_t recent[COURSEVOTE_KEEP_RACED], last = 0;
-    int n = 0;
-    if (raced && sane(raced) && plat_mem_readable(at(rd64(raced + L_ITEMS))) >= 4 * (size_t)rds32(raced + L_CAP)) {
-        int32_t cap = rds32(raced + L_CAP), head = rds32(raced + L_HEAD), count = rds32(raced + L_COUNT);
-        const uint8_t *items = at(rd64(raced + L_ITEMS));
-        for (int32_t i = count - 1; i >= 0 && n < COURSEVOTE_KEEP_RACED; i--)
-            recent[n++] = rd32(items + 4 * (size_t)((head + i) % cap));
-        last = n ? recent[0] : 0;
-    }
+    int n = read_recent(a, recent, &last);
     struct coursevote_plan p;
     int no_road = coursevote_no_road(g_transition, last);
     if (!g_rng) g_rng = (uint32_t)plat_ms() * 2654435761u | 1u;
-    if (!coursevote_compose(a->build, opt, recent, n, no_road, &g_rng, &p)) {
+    if (!coursevote_compose(a->build, opt, recent, n, coursevote_offered_mask(&g_offered), no_road, &g_rng, &p)) {
         say("the vote is the game's: its draw %08x %08x %08x %08x is not the current area's roads", opt[0], opt[1],
             opt[2], opt[3]);
         return 0;
@@ -411,6 +523,7 @@ static int author(Cpu *c, const struct game_addrs *a, uint64_t node, uint32_t op
     send_options(c, a, node);
     g_auth.node = node, g_auth.ms = plat_ms(), g_auth.fixed = 0;
     memcpy(g_auth.opt, p.opt, sizeof g_auth.opt);
+    coursevote_offered_add(&g_offered, p.shown);
     say("wrote and sent the vote: %08x %08x %08x %08x (%s; Random %s; mode %u, flags %08x)", p.opt[0], p.opt[1],
         p.opt[2], p.opt[3], p.road < 0 ? "no road: 2.1.x guests' Classic VS" : p.road == 0 ? "road in slot 1" :
         p.road == 1 ? "road in slot 2" : "road in slot 3", p.random_game ? "the game's" : "picked", mode, flags);
@@ -427,6 +540,13 @@ static void hook_draw(Cpu *c) {
     const uint8_t *raced = at(rd64(at(g + a->cv_raced)));
     uint32_t last = coursevote_newest(raced);
     int32_t n_raced = last ? rds32(raced + L_COUNT) : 0;
+    if (g_lookup_ok) {   // whether the draw's send gets the host's vote (guest calls: the registers as they came after)
+        Cpu was = *c;
+        prepare(c, a, node);
+        memcpy(c->x, was.x, sizeof c->x), c->sp = was.sp, c->pc = was.pc;
+    } else {
+        memset(&g_pend, 0, sizeof g_pend);
+    }
     // the game's own call first (the plugin API needs c->pc as it came), with the game's own lists.
     // A slot the draw gives no course keeps what it held: last vote's course on a game that was the host before, which
     // looks like a full draw. Its course is cleared first, so the empty slot shows and is drawn again; put back on a
@@ -454,12 +574,21 @@ static void hook_draw(Cpu *c) {
             say("the draw left an option empty (%08x %08x %08x %08x): drawn again, %s", was[0], was[1], was[2], was[3],
                 full ? "all four are there" : "still not all four");
         }
-        say("this game is the host: options %08x %08x %08x %08x after %08x (%d races listed)", opt[0], opt[1],
-            opt[2], opt[3], last, n_raced);
-        // the vote the host writes, else (another rule's vote, a draw the table does not know, no addresses for the
-        // build) the game's own options with Random drawn again while it is a copy, as 2.1.2 to 2.1.16
-        if (full && !author(c, a, node, opt)) real_random(c, a, node, opt);
+        const uint32_t *drew = g_pend.wrote ? g_pend.drew : opt;
+        say("this game is the host: the game drew %08x %08x %08x %08x after %08x (%d races listed)", drew[0], drew[1],
+            drew[2], drew[3], last, n_raced);
+        // the vote the host writes: in the game's own send (2.2.1), else sent after it (2.2.0: no lookup for the build,
+        // or options the lookup did not know); else (another rule's vote, a draw the table does not know, no addresses
+        // for the build) the game's own options with Random drawn again while it is a copy, as 2.1.2 to 2.1.16
+        if (g_pend.wrote) {
+            pend_done(node, opt);
+        } else {
+            if (g_pend.odd) say("the game's send had other option pointers than the node's: the vote goes second");
+            g_pend.on = 0;
+            if (full && !author(c, a, node, opt)) real_random(c, a, node, opt);
+        }
     }
+    g_pend.on = 0;
     c->x[0] = ret;
 }
 
@@ -486,9 +615,12 @@ static int before_vote(Cpu *c, const struct game_addrs *a, uint64_t node, uint64
     }
     // No second draw for a copied Random here: the guests are in the vote already and take the first full set
     const int keep[] = {0, COURSEVOTE_KEEP_RACED, 1}, keep_dests[] = {0, 1, 1};
+    prepare(c, a, send);   // hook_vote keeps the registers
     int full = draw_full(c, a, send, keep, keep_dests, 3, opt);
     g_send.drew = 1, g_send.ms = now;
-    if (full) author(c, a, send, opt);   // the guests take the last full set that comes (both sends: 0x953df0)
+    if (g_pend.wrote) pend_done(send, opt);   // in the game's own send (2.2.1)
+    else if (full) g_pend.on = 0, author(c, a, send, opt);   // sent after it: the guests take the last full set (0x953df0)
+    g_pend.on = 0;
     uint64_t gen = rd64(at(send + a->cv_gen));
     for (int i = 0; full && i < OPTIONS; i++) {   // what the message does on every other game (type and course)
         uint64_t from = rd64(at(gen + a->cv_options + 8 * (unsigned)i)), to = rd64(at(node + a->vc_options + 8 * (unsigned)i));
@@ -555,8 +687,29 @@ static void hook_card(Cpu *c) {
     const uint64_t page = c->x[0];
     const int mine = a && ours(page, a->vp_vtable);
     const uint64_t r = guesthook_original(c, g_orig_card);   // the buttons, and the game's C_Random on Random
-    if (mine) card(c, a, page);
+    if (mine) g_page_ms = plat_ms(), card(c, a, page);
     c->x[0] = r;
+}
+
+// Each full set of options this game's vote node holds, once per change, with the time since the vote's first set (2.2.1):
+// a guest that gets a second set shows when it came, against the vote page's own line (card)
+static struct { uint64_t node, first; uint32_t opt[OPTIONS]; int sets; } g_seen;
+
+static void seen(Cpu *c, const struct game_addrs *a, uint64_t node, const uint32_t opt[OPTIONS], int full, uint64_t now) {
+    if (!full) {   // a vote starts without options: the next full set is its first, also in a node used again
+        if (g_seen.node == node) g_seen.sets = 0, memset(g_seen.opt, 0, sizeof g_seen.opt);
+        return;
+    }
+    if (g_seen.node != node) g_seen.node = node, g_seen.sets = 0, memset(g_seen.opt, 0, sizeof g_seen.opt);
+    if (!memcmp(g_seen.opt, opt, sizeof g_seen.opt)) return;
+    if (!g_seen.sets) g_seen.first = now;
+    memcpy(g_seen.opt, opt, sizeof g_seen.opt);
+    g_seen.sets++;
+    const int page = g_page_ms && g_page_ms >= g_seen.first;
+    say("the vote's options here: %08x %08x %08x %08x (set %d, %llu ms after the first; %s; the page %s)", opt[0],
+        opt[1], opt[2], opt[3], g_seen.sets, (unsigned long long)(now - g_seen.first),
+        online_host(c, a) ? "the host" : "a guest",
+        !g_card_on ? "not watched" : page ? "laid out already" : "not laid out yet");
 }
 
 static void hook_vote(Cpu *c) {
@@ -568,7 +721,7 @@ static void hook_vote(Cpu *c) {
         own_vote(c, a, node, now);
         int hold = before_vote(c, a, node, now) == HOLD;
         uint32_t opt[OPTIONS];
-        options(node + a->vc_options, opt);
+        seen(c, a, node, opt, options(node + a->vc_options, opt), now);
         pfeed_vote(opt);   // the Discord status: the vote runs, with these options (presence_feed.h)
         // the original needs the registers and c->pc as they came
         memcpy(c->x, was.x, sizeof c->x), c->sp = was.sp, c->pc = was.pc;
@@ -634,11 +787,18 @@ int coursevote_install(const struct game_addrs *a) {
 #else
     const int card = game_guard_votecard(a) && guesthook_vtable(a->vp_vtable, a->vp_slot, hook_card, &g_orig_card);
 #endif
+    g_card_on = card;
     mkwmp_log("course vote: Random card %s", card ? "on (\"Classic Track\": " COURSEVOTE_CARD ")" : "off (the game's C_Random)");
     // The vote the host writes: its own guards (the send, the clock, the enter's way); without them the 2.1.16 vote.
     // The 2.1.x guests' rule: on in an Alpha build (a version with '-': its testers meet 2.1.x players), off in a stable
     // one (the servers' min_mod_version is raised to it); MKWMP_VOTE_TRANSITION=1 or 0 decides instead.
     g_send_ok = game_guard_votesend(a);
+    // 2.2.1: that vote in the game's own send (one message), by the message lookup's hook; without it, sent after it
+    g_lookup_ok = g_send_ok && game_guard_votelookup(a) &&
+                  guesthook_vtable(a->vl_vtable, a->vl_slot, hook_lookup, &g_orig_lookup);
+    mkwmp_log("course vote: the host's vote %s", !g_send_ok ? "is off (no guards for the send)"
+                                              : g_lookup_ok ? "rides the game's own send (one message)"
+                                                            : "goes after the game's own send (no lookup for this build)");
     char tr[8] = "";
     if (plat_getenv("MKWMP_VOTE_TRANSITION", tr, sizeof tr) && (!strcmp(tr, "0") || !strcmp(tr, "1")))
         g_transition = tr[0] == '1';
