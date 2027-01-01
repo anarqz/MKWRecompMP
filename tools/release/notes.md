@@ -1,3 +1,15 @@
+**MKWRecompMP 2.2.3**: no more votes with two or three intermissions.
+
+**Windows, Linux and PS5**
+
+- **Every vote is 2 classic tracks + 1 intermission + Random.** The reports from 2.2.2 showed the cause: sometimes the game's own choices didn't fit what the mod expected, and the mod then let the game's choices through. Now the host's vote always goes out.
+- At Rainbow Road, where no intermission leaves, the vote offers three classic tracks.
+
+**Updating**
+
+- **Required soon.** The servers will ask for 2.2.3 shortly after this release: update when the launcher offers it (press **Check now** if it doesn't yet).
+
+---
 **MKWRecompMP 2.2.2**: helps us fix the last wrong votes.
 
 **Windows, Linux and PS5**
