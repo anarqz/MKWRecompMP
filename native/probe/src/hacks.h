@@ -122,7 +122,9 @@ void hacks_offline(void);
 // From 2.0.21 to 2.1.1 (the user's decision, 2026-12-23) both were off online: the game's own intermissions, and the
 // vote's Random a course of its own for 3 laps (coursevote.h). From 2.1.2 (the user's decision, 2026-12-28) the mixed
 // rule below is on again, with Random still drawn again (coursevote.h); MKWMP_NO_MIXED_CLASSIC=1 (npln.c) turns it off
-// for a test, where every player of the lobby must set it.
+// for a test, where every player of the lobby must set it. From 2.2.0 (the community's decision, 2027-01-01) npln.c
+// no longer gives the rule a reader: both switches stay off online, and the host writes each vote's kinds of race into
+// the options themselves (coursevote.h). The rule's code stays for a later use, unused.
 // From 2.0.19 to 2.0.20 and from 2.1.2 (the user's decisions, 2026-12-19 and 2026-12-28): Classic Grand Prix stays off
 // online; Classic VS makes about 2
 // races in 3 a course and 1 an intermission. The rule needs only what every player of a race has: when the game adds a race's

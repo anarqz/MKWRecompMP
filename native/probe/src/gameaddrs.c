@@ -305,6 +305,58 @@ static const struct game_addrs kRows[] = {
             {M(0x2438d54), 0xb9400508},   // ldr w8, [x8, #4]: its course
             {M(0x2438d58), 0x34000188},   // 0: not there
         },
+        // The vote the host writes (coursevote.h, 2.2.0), read 2027-01-01 in 1.8.0's main (the same enter as 1.9.0's)
+        .cv_send = M(0x1ce5c20), .cv_ctx = M(0xd7ff50), .cv_time_obj = M(0x36cd230), .cv_time_a = M(0x23b3b40),
+        .cv_time_b = M(0x2432c80), .cv_room_a = M(0x2108540), .cv_room_b = M(0x20f46c0),
+        .cv_mode = 0xe8, .cv_flags = 0x12c, .cv_room_rule = 0xf4,
+        .cv_send_guard = {
+            {M(0x1ce58cc), 0xf9407509},   // ldr x9, [x8, #0xe8]: the mode
+            {M(0x1ce58d0), 0xb9400129},   // ldr w9, [x9]
+            {M(0x1ce58d4), 0x7100153f},   // cmp w9, #5
+            {M(0x1ce58dc), 0x71001d3f},   // cmp w9, #7
+            {M(0x1ce58e4), 0x7100193f},   // cmp w9, #6: 5, 6, 7 another rule's vote
+            {M(0x1ce5924), 0xf9411908},   // ldr x8, [x8, #0x230]: the clock's object
+            {M(0x1ce592c), 0x97c26989},   // bl: the session context (cv_ctx)
+            {M(0x1ce5938), 0x941b3882},   // bl: its time (cv_time_a)
+            {M(0x1ce5940), 0x941d34d0},   // bl: an offset (cv_time_b)
+            {M(0x1ce5948), 0x8b20c288},   // add x8, x20, w0, sxtw
+            {M(0x1ce5964), 0xd344fd08},   // lsr x8, x8, #4: / 1000
+            {M(0x1ce5984), 0x72b254a8},   // movk: the message 0x92a5f285
+            {M(0x1ce59a8), 0xf90003e8},   // str x8, [sp]: option 3 on the stack
+            {M(0x1ce59ac), 0xa900abe9},   // stp x9, x10, [sp, #8]: its id, the time
+            {M(0x1ce59b0), 0x9400009c},   // bl: the send (cv_send)
+            {M(0x1ce5c20), 0xd503237f},   // the send: pacibsp
+            {M(0x1ce5c24), 0xa9ba7bfd},   // stp x29, x30, [sp, #-0x60]!
+            {M(0x1ce59b8), 0xb9412d08},   // ldr w8, [x8, #0x12c]: the flags
+            {M(0x1ce59bc), 0x376800c8},   // tbnz w8, #13: a room's way
+            {M(0x1ce59dc), 0x94108ad9},   // bl: (cv_room_a)
+            {M(0x1ce59e0), 0x94103b38},   // bl: the room (cv_room_b)
+            {M(0x1ce59f8), 0xb940f408},   // ldr w8, [x0, #0xf4]: its course rule
+            {M(0x1ce59fc), 0x71000d1f},   // cmp w8, #3
+        },
+        // The vote's Random card (coursevote.c, 2.2.0), read 2027-01-01 in 1.8.0's main (the same code as 1.9.0's)
+        .vp_vtable = M(0x3623450), .vp_slot = 55, .vp_enter = M(0x24d5ed0), .vp_tex_request = M(0xa15510),
+        .vp_btn_count = 0xca8, .vp_btns = 0xcb0, .vp_btn_random = 0x6e8, .vp_btn_tex = 0x528,
+        .vp_guard = {
+            {M(0x24d64e0), 0x528000b6},   // the page: mov w22, #5 (set-random's type for the vote)
+            {M(0x24d652c), 0xb81b83b6},   // stur w22, [x29, #-0x48]
+            {M(0x24d6534), 0x97ff2cd7},   // bl: set-random
+            {M(0x24a1890), 0xd503237f},   // set-random: pacibsp
+            {M(0x24a18b0), 0x391ba008},   // strb w8, [x0, #0x6e8]: the button shows Random
+            {M(0x24a18b4), 0xb9400028},   // ldr w8, [x1]: the type
+            {M(0x24a18d0), 0x7100151f},   // cmp w8, #5
+            {M(0x24a1918), 0x90003d88},   // adrp / add: "C_Random"
+            {M(0x24a191c), 0x9135cd08},
+            {M(0x24a1924), 0x9114a260},   // add x0, x19, #0x528: its texture holder
+            {M(0x24a1a6c), 0x9795cea9},   // bl: the texture request (vp_tex_request)
+            {M(0xa15510), 0xf0016d08},    // the request: adrp (the UITextureLoader)
+            {M(0xa15520), 0xf9424500},    // ldr x0, [x8, ...]: the loader
+            {M(0xa15524), 0x14000003},    // b: its core
+            {M(0xa155d0), 0x900111e1},    // adrp / add: "Layout/%s.%s.bntx"
+            {M(0xa155d4), 0x913dcc21},
+            {M(0x5d113c), 0xf9401408},    // loaded: ldr x8, [x0, #0x28]; ldr x20, [x8]: the first texture
+            {M(0x5d1144), 0xf9400114},
+        },
         // ---- diagnostic (§4; "high" or better only)
         .pia_join_step = {M(0x16a9230), M(0x16a9390), M(0x16a94b0), M(0x16a9cf0), M(0x16aa010), M(0x16aa0f0),
                           M(0x16aa800)},
@@ -580,6 +632,58 @@ static const struct game_addrs kRows[] = {
             {M(0x246a0b4), 0xb9400508},   // ldr w8, [x8, #4]: its course
             {M(0x246a0b8), 0x34000188},   // 0: not there
         },
+        // The vote the host writes (coursevote.h, 2.2.0), read 2027-01-01 (with a Fable review's reading of the send)
+        .cv_send = M(0x1d25c50), .cv_ctx = M(0xdc8370), .cv_time_obj = M(0x37001d0), .cv_time_a = M(0x23e1c90),
+        .cv_time_b = M(0x2463fa0), .cv_room_a = M(0x2136010), .cv_room_b = M(0x2122110),
+        .cv_mode = 0xe8, .cv_flags = 0x12c, .cv_room_rule = 0xf4,
+        .cv_send_guard = {
+            {M(0x1d258fc), 0xf9407509},   // ldr x9, [x8, #0xe8]: the mode
+            {M(0x1d25900), 0xb9400129},   // ldr w9, [x9]
+            {M(0x1d25904), 0x7100153f},   // cmp w9, #5
+            {M(0x1d2590c), 0x71001d3f},   // cmp w9, #7
+            {M(0x1d25914), 0x7100193f},   // cmp w9, #6: 5, 6, 7 another rule's vote
+            {M(0x1d25954), 0xf940e908},   // ldr x8, [x8, #0x1d0]: the clock's object
+            {M(0x1d2595c), 0x97c28a85},   // bl: the session context (cv_ctx)
+            {M(0x1d25968), 0x941af0ca},   // bl: its time (cv_time_a)
+            {M(0x1d25970), 0x941cf98c},   // bl: an offset (cv_time_b)
+            {M(0x1d25978), 0x8b20c288},   // add x8, x20, w0, sxtw
+            {M(0x1d25994), 0xd344fd08},   // lsr x8, x8, #4: / 1000
+            {M(0x1d259b4), 0x72b254a8},   // movk: the message 0x92a5f285
+            {M(0x1d259d8), 0xf90003e8},   // str x8, [sp]: option 3 on the stack
+            {M(0x1d259dc), 0xa900abe9},   // stp x9, x10, [sp, #8]: its id, the time
+            {M(0x1d259e0), 0x9400009c},   // bl: the send (cv_send)
+            {M(0x1d25c50), 0xd503237f},   // the send: pacibsp
+            {M(0x1d25c54), 0xa9ba7bfd},   // stp x29, x30, [sp, #-0x60]!
+            {M(0x1d259e8), 0xb9412d08},   // ldr w8, [x8, #0x12c]: the flags
+            {M(0x1d259ec), 0x376800c8},   // tbnz w8, #13: a room's way
+            {M(0x1d25a0c), 0x94104181},   // bl: (cv_room_a)
+            {M(0x1d25a10), 0x940ff1c0},   // bl: the room (cv_room_b)
+            {M(0x1d25a28), 0xb940f408},   // ldr w8, [x0, #0xf4]: its course rule
+            {M(0x1d25a2c), 0x71000d1f},   // cmp w8, #3
+        },
+        // The vote's Random card (coursevote.c, 2.2.0), read 2027-01-01 (Fable; static reading, not yet seen live)
+        .vp_vtable = M(0x3655d48), .vp_slot = 55, .vp_enter = M(0x2507220), .vp_tex_request = M(0xa5fab0),
+        .vp_btn_count = 0xca8, .vp_btns = 0xcb0, .vp_btn_random = 0x6e8, .vp_btn_tex = 0x528,
+        .vp_guard = {
+            {M(0x2507830), 0x528000b6},   // the page: mov w22, #5 (set-random's type for the vote)
+            {M(0x250787c), 0xb81b83b6},   // stur w22, [x29, #-0x48]
+            {M(0x2507884), 0x97ff2f5f},   // bl: set-random
+            {M(0x24d3600), 0xd503237f},   // set-random: pacibsp
+            {M(0x24d3620), 0x391ba008},   // strb w8, [x0, #0x6e8]: the button shows Random
+            {M(0x24d3624), 0xb9400028},   // ldr w8, [x1]: the type
+            {M(0x24d3640), 0x7100151f},   // cmp w8, #5
+            {M(0x24d3688), 0xb0003d88},   // adrp / add: "C_Random"
+            {M(0x24d368c), 0x91022508},
+            {M(0x24d3694), 0x9114a260},   // add x0, x19, #0x528: its texture holder
+            {M(0x24d37dc), 0x979630b5},   // bl: the texture request (vp_tex_request)
+            {M(0xa5fab0), 0xd0016c48},    // the request: adrp (the UITextureLoader)
+            {M(0xa5fac0), 0xf945f500},    // ldr x0, [x8, ...]: the loader
+            {M(0xa5fac4), 0x14000003},    // b: its core
+            {M(0xa5fb70), 0xb0011121},    // adrp / add: "Layout/%s.%s.bntx"
+            {M(0xa5fb74), 0x910a2421},
+            {M(0x46b8ec), 0xf9401408},    // loaded: ldr x8, [x0, #0x28]; ldr x20, [x8]: the first texture
+            {M(0x46b8f4), 0xf9400114},
+        },
         // ---- diagnostic
         .pia_join_step = {M(0x16ea730), M(0x16ea890), M(0x16ea9b0), M(0x16eb1f0), M(0x16eb510), M(0x16eb5f0),
                           M(0x16ebd00)},
@@ -784,6 +888,26 @@ int game_guard_coursevote(const struct game_addrs *a) {
     int n = 0;
     for (size_t i = 0; i < sizeof a->cv_guard / sizeof a->cv_guard[0] && a->cv_guard[i].at; i++, n++)
         if (!game_guard_words("course vote", a->cv_guard[i].at, &a->cv_guard[i].word, 1)) return 0;
+    return n > 0;
+}
+
+int game_guard_votesend(const struct game_addrs *a) {
+    if (!a || !a->cv_send || !a->cv_ctx || !a->cv_time_obj || !a->cv_time_a || !a->cv_time_b || !a->cv_room_a ||
+        !a->cv_room_b || !a->cv_mode || !a->cv_flags || !a->cv_room_rule)
+        return 0;
+    int n = 0;
+    for (size_t i = 0; i < sizeof a->cv_send_guard / sizeof a->cv_send_guard[0] && a->cv_send_guard[i].at; i++, n++)
+        if (!game_guard_words("course vote send", a->cv_send_guard[i].at, &a->cv_send_guard[i].word, 1)) return 0;
+    return n > 0;
+}
+
+int game_guard_votecard(const struct game_addrs *a) {
+    if (!a || !a->vp_enter || !a->vp_vtable || !a->vp_tex_request || !a->vp_btns || !a->vp_btn_random || !a->vp_btn_tex)
+        return 0;
+    if (!game_guard_slot("vote card", a->vp_vtable, a->vp_slot, a->vp_enter)) return 0;
+    int n = 0;
+    for (size_t i = 0; i < sizeof a->vp_guard / sizeof a->vp_guard[0] && a->vp_guard[i].at; i++, n++)
+        if (!game_guard_words("vote card", a->vp_guard[i].at, &a->vp_guard[i].word, 1)) return 0;
     return n > 0;
 }
 

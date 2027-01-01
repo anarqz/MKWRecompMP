@@ -50,7 +50,7 @@ def source(name):
 
 BUILD = HERE / "build"
 DEFAULT_ZIG = os.path.join(os.path.expanduser("~"), "tools", "zig-x86_64-windows-0.15.2", "zig.exe")
-SOURCES = ["dllmain.c", "modmode.c", "coff.c", "probe.c", "log.c", "crash.c", "breadcrumbs.c", "config.c", "notify.c", "launcher.c", "seat.c", "uuid5.c", "friends.c", "lobby_ca.c", "voice.c", "guesthook.c", "hacks.c", "gameaddrs.c", "kartrace.c", "roster.c", "rosterhook.c", "diag.c", "netsnap.c", "anticheat.c", "achook.c", "raceend.c", "vrsync.c", "coursevote.c", "presence_feed.c", "grpctrace.c", "grpchook.c", "natcheck.c",
+SOURCES = ["dllmain.c", "modmode.c", "coff.c", "probe.c", "log.c", "crash.c", "breadcrumbs.c", "config.c", "notify.c", "launcher.c", "seat.c", "uuid5.c", "friends.c", "lobby_ca.c", "voice.c", "guesthook.c", "hacks.c", "gameaddrs.c", "kartrace.c", "roster.c", "rosterhook.c", "diag.c", "netsnap.c", "anticheat.c", "achook.c", "raceend.c", "vrsync.c", "coursevote.c", "vote_courses.c", "presence_feed.c", "grpctrace.c", "grpchook.c", "natcheck.c",
            "npln.c", "plat_win.c", "plat_net_win.c"]
 DEF = SRC / "winmm.def"
 HOST_DLL = BUILD / "winmm_host.dll"
