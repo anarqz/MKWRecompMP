@@ -1,3 +1,15 @@
+**MKWRecompMP 2.2.2**: helps us fix the last wrong votes.
+
+**Windows, Linux and PS5**
+
+- **The vote works the same as in 2.2.1.** Some votes still show 2 intermissions + 1 classic, or 3 intermissions. This update makes the lobby's host report how each vote went, so we can see exactly where it goes wrong and fix it in the next update.
+- The report holds no name and no account: only how the vote went, the game and mod version, and the lobby's state.
+
+**Updating**
+
+- **Required soon.** The servers will ask for 2.2.2 shortly after this release: update when the launcher offers it (press **Check now** if it doesn't yet).
+
+---
 **MKWRecompMP 2.2.1**: the vote everyone sees is the host's, and it repeats itself less.
 
 **Windows, Linux and PS5**

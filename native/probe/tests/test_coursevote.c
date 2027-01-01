@@ -6,7 +6,7 @@
 //
 //   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
 //   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_coursevote.exe `
-//       native\probe\tests\test_coursevote.c native\probe\tests\stub_coff.c $s\coursevote.c $s\guesthook.c `
+//       native\probe\tests\test_coursevote.c native\probe\tests\stub_coff.c native\probe\tests\stub_diag.c $s\coursevote.c $s\guesthook.c `
 //       $s\gameaddrs.c $s\vote_courses.c $s\ui\strings.c $s\presence_feed.c $s\log.c $n\plat_win.c
 //   scratch\test_coursevote.exe host <folder for its mkwmp.log>
 //   scratch\test_coursevote.exe plugin <another folder>
@@ -112,7 +112,9 @@ static uint64_t g_vt[32], g_vt2[32], g_vtv[32], g_vtv2[32], g_vtp[64], g_vtl[8],
 // The game's one message per send (what the lookup left in the options), how many, and a send whose option pointers
 // are not the node's (g_odd_ptr)
 static uint32_t g_own[4];
-static int g_own_sends, g_lookups, g_odd_ptr;
+static int g_own_sends, g_lookups, g_odd_ptr, g_send_ret_other;   // g_send_ret_other: the vote's lookup comes with
+                                                                   // another x30 (what the outcome line calls "never came")
+extern int diag_votes;                                             // stub_diag.c: the outcomes handed to the reports
 static _Alignas(16) uint8_t g_odd[12];
 static _Alignas(16) uint8_t g_node[0x100], g_gen[0x40], g_vote[0x100], g_got[4][12], g_g[0x300], g_opt[4][12];
 static _Alignas(16) uint8_t g_stack[4096], g_room[0x100];
@@ -164,7 +166,7 @@ static void own_send(void) {
     const uint64_t o[4] = {host(g_opt[0]), host(g_opt[1]), host(g_odd_ptr ? g_odd : g_opt[2]), host(g_opt[3])};
     lookup(RET_OTHER, o);
     assert(!memcmp(before, g_opt, sizeof before));
-    lookup(RET_SEND, o);
+    lookup(g_send_ret_other ? RET_OTHER : RET_SEND, o);
     for (int i = 0; i < 4; i++) g_own[i] = (uint32_t)r32(g_opt[i] + 4);
     g_own_sends++;
 }
@@ -806,6 +808,8 @@ static void test_author(void) {
     }
     assert(roads == 1 && (uint32_t)option(3) == cinema_b);
     assert(logged("wrote the vote into the game's own send: ") && logged("Random the game's; mode 0, flags 00000000; the game drew"));
+    // 2.2.2: the outcome of every vote the game hosts, a breadcrumb and a report
+    assert(logged("course vote: outcome: one message: rode the game's send; lookups 2/1"));
     vote_frame();   // the host's own vote node: the ids it sent
     for (int i = 0; i < 4; i++) assert(!r32(g_got[i]) && r32(g_got[i] + 4) == option(i));
     assert(logged("this game's own vote had other options than the ones it sent: set to them"));
@@ -826,6 +830,12 @@ static void test_author(void) {
     for (int i = 0; i < 4; i++) assert(g_msg[i][0] == 0 && g_msg[i][1] == (uint32_t)option(i));   // the second message
     assert(g_msg_time == (uint64_t)((int64_t)TA + TB) / 1000u);
     assert(logged("other option pointers than the node's: the vote goes second") && logged("wrote and sent the vote: "));
+    assert(logged("outcome: two messages: not written: option 3 is not the node's; lookups 2/1 "
+                  "hash 92a5f285"));
+    // the vote send's lookup never comes from where the single send expects it: two messages, and the line says so
+    g_send_ret_other = 1, new_vote(1), g_sends = 0, g_own_sends = 0, draw(g_vt), g_send_ret_other = 0;
+    assert(g_sends == 1 && g_own_sends == 1);
+    assert(logged("outcome: two messages: not written: the send's lookup never came; lookups 2/0 hash 00000000"));
     // a copied Random: an added layout of an area not shown
     g_random_id = 0, new_vote(1), g_sends = 0, draw(g_vt);
     int k = 0;
@@ -834,6 +844,7 @@ static void test_author(void) {
     g_mode = 5, new_vote(1), g_sends = 0, g_own_sends = 0, draw(g_vt);
     assert(!g_sends && g_sent == 1 + COURSEVOTE_RANDOM_TRIES && logged("the vote is the game's: mode 5, flags 00000000"));
     assert(g_own_sends == g_sent && road_index((uint32_t)option(0)) >= 0);   // the game's options, untouched
+    assert(logged("outcome: the game's vote: not armed: not the plain way before the game's draw"));
     g_mode = 0, g_random_id = cinema_b;
     // a room's way: its course rule 3 is the game's; another rule, or no room, is written
     w32(g_g + A.cv_flags, 1u << 13), g_room_on = 1, w32(g_room + A.cv_room_rule, 3);
@@ -857,6 +868,7 @@ static void test_author(void) {
     for (int i = 0; i < 4; i++) plat_sleep_ms(COURSEVOTE_GRACE_MS / 4 + 25), vote_frame();
     g_sends = 0, g_own_sends = 0, g_is_host = 1, vote_frame();
     assert(!g_sends && g_own_sends == 1 && got_all() && g_vote[A.vc_made] == 1);
+    assert(logged("outcome: one message, as a new host: rode the game's send"));
     for (int i = 0; i < 4; i++) assert(r32(g_got[i] + 4) == option(i) && g_own[i] == (uint32_t)option(i));
     roads = 0;
     for (int i = 0; i < 3; i++) roads += (uint32_t)option(i) == r[i];
@@ -865,6 +877,8 @@ static void test_author(void) {
     g_roads_from = -1, g_random_id = 0;
     new_vote(1), g_sends = 0, draw(g_vt);
     assert(!g_sends && logged("is not the current area's roads"));
+    assert(logged("outcome: the game's vote: not written: the draw is not one the table knows"));
+    assert(diag_votes >= 6);   // each outcome line went on to the reports
     // a guest logs each set of options it gets, once: a second set (2.2.0's two sends) shows as set 2
     new_vote(0), vote_frame();
     for (int i = 0; i < 4; i++) w32(g_got[i] + 4, 60u + (uint32_t)i);
