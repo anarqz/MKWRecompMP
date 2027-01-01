@@ -231,6 +231,7 @@ static DiagError g_err;
 static volatile int32_t g_suppressed;      // errors not reported since the last report
 static volatile uint64_t g_last_error_ms;  // plat_ms() of the last communication error posted (0: none)
 static volatile int32_t g_seated;          // a seat was had since the last session-less answer
+static volatile int32_t g_vote;            // a vote outcome waits for a free minute (diag_vote)
 static volatile int32_t g_started;
 static PlatEvent *g_wake;
 static char g_path[1024];
@@ -338,7 +339,8 @@ static int report_now(const DiagError *e, int spaced, uint64_t now, uint64_t *la
     int what = send_one(r);
     if (what != DIAG_KEEP || plat_load(&g_seated)) *last_send = now;
     if (what == DIAG_KEEP && diag_queue_add(g_queue, sizeof g_queue, r)) queue_save();
-    if (what == DIAG_SENT) mkwmp_log("diag: %#x reported", e->id);
+    if (what == DIAG_SENT && e->kind) mkwmp_log("diag: %s reported", e->kind);
+    else if (what == DIAG_SENT) mkwmp_log("diag: %#x reported", e->id);
     return 1;
 }
 
@@ -406,6 +408,13 @@ static void worker(void *unused) {
             plat_store(&g_slot, 0);
             if (report_now(&e, spaced, now, &last_send)) continue;
         }
+        if (spaced && plat_cas(&g_vote, 0, 1) == 1) {   // the host's vote outcome: it waits while the minute is used
+            DiagError e = {"vote", 0, {0}, 0, now, 0};
+            int64_t t[2];
+            plat_realtime(t);
+            e.at_unix_ms = t[0] * 1000 + t[1] / 1000000;
+            if (report_now(&e, 1, now, &last_send)) continue;
+        }
         char online[CRUMB_VALUE];
         CrumbRoom room;
         int room_n = crumb_room_get(&room) ? room.n : 0;
@@ -470,6 +479,12 @@ void diag_comm_error(uint32_t id, const uint64_t *frames, int nframes) {
 void diag_seated(void) {
     if (!plat_load(&g_started) || !g_wake) return;
     plat_store(&g_seated, 1);
+    plat_event_set(g_wake);
+}
+
+void diag_vote(void) {
+    if (!plat_load(&g_started) || !g_wake) return;
+    plat_store(&g_vote, 1);
     plat_event_set(g_wake);
 }
 

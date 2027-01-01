@@ -94,6 +94,16 @@ static void report(void) {
     assert(json && HAS(json, "\"kind\":\"mesh_lost\"") && HAS(json, "\"error\":null") && HAS(json, "\"frames\":[]"));
     assert(HAS(json, "\"lobby\":\"9836b38d\"") && HAS(json, "\"peers60s\":14") && HAS(json, "-0.5s room"));
 
+    // the host's course vote (2.2.2): its own kind, and its outcome line reaches the server whole (the hash and the
+    // main offsets are shorter than an id)
+    CrumbEvent vote[1] = {{99800, 1, "course vote: outcome: two messages: not written: the send's lookup never came; "
+                                     "lookups 2/0 hash 00000000 x30 a6e970 ext -"}};
+    DiagError ve = {"vote", 0, {0}, 0, 100000, 1767032063000LL};
+    json = diag_build(&d, &ve, &c, vote, 1, "rafa");
+    assert(json && HAS(json, "\"kind\":\"vote\"") && HAS(json, "\"error\":null") && HAS(json, "\"frames\":[]"));
+    assert(HAS(json, "-0.2s course vote: outcome: two messages: not written: the send's lookup never came; lookups 2/0 "
+                     "hash 00000000 x30 a6e970 ext -"));
+
     // netsnap.h's lines reach the server whole: the phase groups are no id, and a gamertag made of the same digits or
     // words ("22", "act") leaves them alone, while it is still cut from every other line
     CrumbEvent snap[3] = {

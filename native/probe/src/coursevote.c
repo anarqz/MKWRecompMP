@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Alexandre and contributors. See LICENSE and NOTICE.
 #include "coursevote.h"
 
+#include "diag.h"
 #include "guesthook.h"
 #include "log.h"
 #include "plat.h"
@@ -254,7 +255,12 @@ static void logger(void *arg) {
             for (int i = 0; i < RING; i++)
                 if (plat_load(&g_ring[i].ready) && (!next || g_ring[i].seq < next->seq)) next = &g_ring[i];
             if (!next) break;
-            mkwmp_log("course vote: %s", next->text);
+            if (!strncmp(next->text, "outcome: ", 9)) {   // the host's vote outcome: a breadcrumb, then a report (diag.h)
+                mkwmp_event("course vote: %s", next->text);
+                diag_vote();
+            } else {
+                mkwmp_log("course vote: %s", next->text);
+            }
             plat_store(&next->ready, 0);
         }
         int32_t lost = plat_load(&g_lost);
@@ -428,12 +434,21 @@ static struct {
     uint32_t recent[COURSEVOTE_KEEP_RACED], drew[OPTIONS], mode, flags;
     int n, no_road;
     struct coursevote_plan p;
+    // what the outcome line says (2.2.2): why the send was not armed, and what the lookup saw while it was
+    const char *off, *why;   // prepare's reason (NULL: armed); pend_write's last reason for not writing (NULL: none)
+    int lookups, sends;      // lookups while armed; those from the vote send (x30 vl_ret)
+    uint32_t hash;           // the hash the vote send's lookup had (the first one)
+    uint64_t ret[3];         // the first other callers' x30 (main offsets) while armed
+    int n_ret;
 } g_pend;
 
 // Before a draw (guest calls: the caller keeps its registers): whether its send gets the host's vote
 static void prepare(Cpu *c, const struct game_addrs *a, uint64_t node) {
     memset(&g_pend, 0, sizeof g_pend);
-    if (!g_lookup_ok || !g_send_ok || !online_host(c, a) || !plain_way(c, a, &g_pend.mode, &g_pend.flags)) return;
+    g_pend.off = !g_lookup_ok ? "no lookup hook for this build" : !g_send_ok ? "no guards for the send"
+               : !online_host(c, a) ? "not the host before the game's draw"
+               : !plain_way(c, a, &g_pend.mode, &g_pend.flags) ? "not the plain way before the game's draw" : NULL;
+    if (g_pend.off) return;
     uint32_t last;
     g_pend.n = read_recent(a, g_pend.recent, &last);
     g_pend.no_road = coursevote_no_road(g_transition, last);
@@ -444,25 +459,34 @@ static void prepare(Cpu *c, const struct game_addrs *a, uint64_t node) {
 // Inside the lookup, from the vote send (x30 vl_ret): its option pointers (x25, x22, x23, [x29+0x60]) are the node's;
 // when all four hold a course, compose from them and write the host's vote through them. Guest memory only.
 static void pend_write(Cpu *c, const struct game_addrs *a) {
-    if (plat_mem_readable(at(c->x[1])) < 4 || rd32(at(c->x[1])) != 0x92a5f285u) return;
-    if (plat_mem_readable(at(c->x[29] + 0x60)) < 8) return;
+    static const char *const kSlot[OPTIONS][2] = {{"option 1 is not the node's", "option 1 has no course"},
+                                                  {"option 2 is not the node's", "option 2 has no course"},
+                                                  {"option 3 is not the node's", "option 3 has no course"},
+                                                  {"option 4 is not the node's", "option 4 has no course"}};
+    const uint32_t hash = plat_mem_readable(at(c->x[1])) >= 4 ? rd32(at(c->x[1])) : 0;
+    if (!g_pend.hash) g_pend.hash = hash;
+    if (hash != 0x92a5f285u) { g_pend.why = "another message's lookup from the vote send"; return; }
+    if (plat_mem_readable(at(c->x[29] + 0x60)) < 8) { g_pend.why = "the send's frame (x29) is not readable"; return; }
     const uint64_t gen = rd64(at(g_pend.node + a->cv_gen));
     const uint64_t reg[OPTIONS] = {c->x[25], c->x[22], c->x[23], rd64(at(c->x[29] + 0x60))};
     uint32_t opt[OPTIONS];
     for (int i = 0; i < OPTIONS; i++) {
         if (!gen || !reg[i] || plat_mem_readable(at(reg[i])) < 12 || rd64(at(gen + a->cv_options + 8 * (unsigned)i)) != reg[i]) {
             g_pend.odd = 1;   // not this node's options: left as they are
+            g_pend.why = kSlot[i][0];
             return;
         }
         opt[i] = rd32(at(reg[i]) + 4);
-        if (!opt[i]) return;   // a slot without a course: the draw goes again, and so does its send
+        if (!opt[i]) { g_pend.why = kSlot[i][1]; return; }   // a slot without a course: the draw goes again, and its send
     }
     memcpy(g_pend.drew, opt, sizeof opt);
     if (!coursevote_compose(a->build, opt, g_pend.recent, g_pend.n, coursevote_offered_mask(&g_offered), g_pend.no_road,
                             &g_rng, &g_pend.p)) {
         g_pend.refused = 1;
+        g_pend.why = "the draw is not one the table knows";
         return;
     }
+    g_pend.why = NULL;
     for (int i = 0; i < OPTIONS; i++) {   // as the game writes every option: type 0, the race at +4 and +8
         uint8_t *o = at(reg[i]);
         wr32(o, 0), wr32(o + 4, (int32_t)g_pend.p.opt[i]), wr32(o + 8, (int32_t)g_pend.p.opt[i]);
@@ -472,8 +496,36 @@ static void pend_write(Cpu *c, const struct game_addrs *a) {
 
 static void hook_lookup(Cpu *c) {
     const struct game_addrs *a = g_a;
-    if (a && g_pend.on && !g_pend.wrote && c->x[30] == a->vl_ret) pend_write(c, a);
+    if (a && g_pend.on && !g_pend.wrote) {
+        g_pend.lookups++;
+        if (c->x[30] == a->vl_ret) g_pend.sends++, pend_write(c, a);
+        else if (g_pend.n_ret < 3) g_pend.ret[g_pend.n_ret++] = c->x[30];
+    }
     c->x[0] = guesthook_original(c, g_orig_lookup);
+}
+
+// The host's vote outcome, once per vote it hosts (2.2.2): a breadcrumb and a "vote" report (diag.h) come of it.
+// how: what went out ("one message", "two messages", "the game's vote"). Short: a breadcrumb keeps CRUMB_TEXT - 1 bytes
+// with "course vote: " before it. lookups a/b: lookups while armed / those from the vote send; x30: the first other
+// callers' return addresses (main offsets).
+static void outcome(const char *how) {
+    if (g_pend.wrote) {
+        say("outcome: %s: rode the game's send; lookups %d/%d", how, g_pend.lookups, g_pend.sends);
+    } else if (g_pend.off) {
+        say("outcome: %s: not armed: %s", how, g_pend.off);
+    } else {
+        char r[3][12];   // main offsets; "ext" outside main (a long number the reports would cut as an id), "-" none
+        for (int i = 0; i < 3; i++) {
+            const uint64_t x = g_pend.ret[i];
+            if (i >= g_pend.n_ret) snprintf(r[i], sizeof r[i], "-");
+            else if (x >= GUEST_MAIN(0) && x < GUEST_MAIN(0x10000000)) snprintf(r[i], sizeof r[i], "%llx",
+                                                                                (unsigned long long)(x - GUEST_MAIN(0)));
+            else snprintf(r[i], sizeof r[i], "ext");
+        }
+        say("outcome: %s: not written: %s; lookups %d/%d hash %08x x30 %s %s %s", how,
+            g_pend.why ? g_pend.why : g_pend.sends ? "no reason kept" : "the send's lookup never came", g_pend.lookups,
+            g_pend.sends, g_pend.hash, r[0], r[1], r[2]);
+    }
 }
 
 // After a draw whose send carried the host's vote: the same bookkeeping as author's
@@ -546,6 +598,7 @@ static void hook_draw(Cpu *c) {
         memcpy(c->x, was.x, sizeof c->x), c->sp = was.sp, c->pc = was.pc;
     } else {
         memset(&g_pend, 0, sizeof g_pend);
+        g_pend.off = "no lookup hook for this build";
     }
     // the game's own call first (the plugin API needs c->pc as it came), with the game's own lists.
     // A slot the draw gives no course keeps what it held: last vote's course on a game that was the host before, which
@@ -582,10 +635,13 @@ static void hook_draw(Cpu *c) {
         // for the build) the game's own options with Random drawn again while it is a copy, as 2.1.2 to 2.1.16
         if (g_pend.wrote) {
             pend_done(node, opt);
+            outcome("one message");
         } else {
             if (g_pend.odd) say("the game's send had other option pointers than the node's: the vote goes second");
             g_pend.on = 0;
-            if (full && !author(c, a, node, opt)) real_random(c, a, node, opt);
+            const int sent = full && author(c, a, node, opt);
+            outcome(sent ? "two messages" : full ? "the game's vote" : "the game's vote, not all four");
+            if (full && !sent) real_random(c, a, node, opt);
         }
     }
     g_pend.on = 0;
@@ -618,8 +674,10 @@ static int before_vote(Cpu *c, const struct game_addrs *a, uint64_t node, uint64
     prepare(c, a, send);   // hook_vote keeps the registers
     int full = draw_full(c, a, send, keep, keep_dests, 3, opt);
     g_send.drew = 1, g_send.ms = now;
-    if (g_pend.wrote) pend_done(send, opt);   // in the game's own send (2.2.1)
-    else if (full) g_pend.on = 0, author(c, a, send, opt);   // sent after it: the guests take the last full set (0x953df0)
+    if (g_pend.wrote) pend_done(send, opt), outcome("one message, as a new host");   // in the game's own send (2.2.1)
+    else if (full) g_pend.on = 0, outcome(author(c, a, send, opt) ? "two messages, as a new host"   // sent after it: the
+                                                                  : "the game's vote, as a new host");   // guests take the last full set (0x953df0)
+    else outcome("the game's vote, not all four, as a new host");
     g_pend.on = 0;
     uint64_t gen = rd64(at(send + a->cv_gen));
     for (int i = 0; full && i < OPTIONS; i++) {   // what the message does on every other game (type and course)

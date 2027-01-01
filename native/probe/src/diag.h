@@ -16,6 +16,10 @@
 //     launches, at most DIAG_QUEUE_MAX reports) and is sent after the next seat.
 //   - A mesh that stops answering a game still sending to it, with no communication error, is reported too (kind
 //     "mesh_lost", diag_mesh_step).
+//   - The host's course vote (2.2.2, kind "vote"): each vote this game hosts leaves a "course vote: outcome: ..."
+//     breadcrumb (coursevote.c), and the newest one goes on the next free minute. Its breadcrumbs say whether the host's
+//     vote rode the game's one message, and if not which step fell through; the live lobbies of 2027-01-01 showed
+//     guests a mix of two messages under 2.2.1 hosts that log the single send as installed.
 //   - MKWMP_NO_DIAG=1 turns it off.
 #ifndef MKWMP_DIAG_H
 #define MKWMP_DIAG_H
@@ -101,5 +105,8 @@ void diag_start(void);
 void diag_comm_error(uint32_t id, const uint64_t *frames, int nframes);
 // seat.c: the player is seated (again): waiting reports may go.
 void diag_seated(void);
+// coursevote.c's logging thread, right after it left a vote outcome in the breadcrumbs: a "vote" report goes on the next
+// free minute, with the newest outcome (one waits; a later vote replaces it). Never counted as a suppressed error.
+void diag_vote(void);
 
 #endif
