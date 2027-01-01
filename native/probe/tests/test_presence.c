@@ -190,7 +190,18 @@ static void phases(void) {
     assert(t.phase == PRESENCE_LOBBY && !strcmp(t.state, "Online") && !t.party_max);
 }
 
+static void wanted(void) {
+    assert(presence_wanted(NULL, NULL));          // no launcher: on
+    assert(!presence_wanted("1", NULL));          // a launcher older than 0.4.10: no switch, no status
+    assert(presence_wanted("1", "1"));            // the switch on
+    assert(presence_wanted("1", "0"));            // the switch off: the SDK's to follow, the thread still runs
+    assert(presence_wanted(NULL, "0"));
+    assert(presence_wanted("0", NULL));           // not the launcher's "1": as with no launcher
+    assert(presence_wanted("", NULL));
+}
+
 int main(void) {
+    wanted();
     cut();
     places();
     courses();

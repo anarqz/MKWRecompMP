@@ -239,12 +239,24 @@ static void loop(void *arg) {
     }
 }
 
+int presence_wanted(const char *launcher, const char *discord) {
+    if (discord) return 1;                                  // the launcher's switch: the SDK follows it
+    return !(launcher && !strcmp(launcher, "1"));           // a launcher older than 0.4.10: no switch, so no status
+}
+
 void presence_start(int (*step_aside)(int hold)) {
     static int32_t started;
     if (plat_xchg(&started, 1)) return;
     g_step_aside = step_aside;
     // mkw-recomp's own status steps aside while the mod runs, whatever the launcher's switch says
     int held = step_aside ? step_aside(1) : -1;
+    char launcher[8], discord[8];
+    const int has_launcher = plat_getenv("INFINITY_LAUNCHER", launcher, sizeof launcher);
+    const int has_discord = plat_getenv("INFINITY_DISCORD", discord, sizeof discord);
+    if (!presence_wanted(has_launcher ? launcher : NULL, has_discord ? discord : NULL)) {
+        mkwmp_log("presence: off: this Infinity Launcher has no switch for it (older than 0.4.10: no INFINITY_DISCORD)");
+        return;
+    }
     if (!plat_thread_start(loop, NULL)) {
         mkwmp_log("presence: no thread: no Discord status");
         return;
