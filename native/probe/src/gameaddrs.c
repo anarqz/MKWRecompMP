@@ -357,6 +357,34 @@ static const struct game_addrs kRows[] = {
             {M(0x5d113c), 0xf9401408},    // loaded: ldr x8, [x0, #0x28]; ldr x20, [x8]: the first texture
             {M(0x5d1144), 0xf9400114},
         },
+        // The vote sent once (coursevote.c, 2.2.1), read 2027-01-01 in 1.8.0's main (the same code as 1.9.0's)
+        .vl_vtable = M(0x3637b60), .vl_slot = 6, .vl_fn = M(0x2578220), .vl_ret = M(0x1ce5ed4),
+        .vl_guard = {
+            {M(0x2578220), 0xf9400408},   // the lookup: ldr x8, [x0, #8]: the tree's root
+            {M(0x2578224), 0xb4000148},   // cbz x8
+            {M(0x2578228), 0xb9400029},   // ldr w9, [x1]: the hash
+            {M(0x257822c), 0xb940190a},   // ldr w10, [x8, #0x18]: a node's key
+            {M(0x2578230), 0x6b0a013f},   // cmp w9, w10
+            {M(0x257824c), 0xaa1f03e0},   // mov x0, xzr: none
+            {M(0x2578254), 0xf9401100},   // ldr x0, [x8, #0x20]: the message's definition
+            {M(0x2578258), 0xd65f03c0},   // ret
+            {M(0xa0be40), 0xf0016d88},    // the send's first step: adrp / add (the registry's global)
+            {M(0xa0be44), 0x91064108},
+            {M(0xa0be4c), 0xf9403108},    // ldr x8, [x8, #0x60]
+            {M(0xa0be50), 0xf9400900},    // ldr x0, [x8, #0x10]: the registry
+            {M(0xa0be58), 0xf9401902},    // ldr x2, [x8, #0x30]: its slot 6
+            {M(0xa0be5c), 0xd61f0040},    // br x2
+            {M(0x1ce5ea0), 0xaa0703f5},   // the vote send: mov x21, x7 (opt2 + 4)
+            {M(0x1ce5ea4), 0xaa0603f7},   // mov x23, x6: opt2
+            {M(0x1ce5ea8), 0xaa0503f4},   // mov x20, x5 (opt1 + 4)
+            {M(0x1ce5eac), 0xaa0403f6},   // mov x22, x4: opt1
+            {M(0x1ce5eb0), 0xaa0303f8},   // mov x24, x3 (opt0 + 4)
+            {M(0x1ce5eb4), 0xaa0203f9},   // mov x25, x2: opt0
+            {M(0x1ce5ed0), 0x97b497dc},   // bl: the first step (0xa0be40)
+            {M(0x1ce5ed4), 0xf90027e0},   // str x0, [sp, #0x48]: where the lookup returns (vl_ret)
+            {M(0x1ce5f28), 0xa946f3a8},   // ldp x8, x28, [x29, #0x68]: the options are read only after it
+            {M(0x1ce5f38), 0xf94033a8},   // ldr x8, [x29, #0x60]: opt3
+        },
         // ---- diagnostic (§4; "high" or better only)
         .pia_join_step = {M(0x16a9230), M(0x16a9390), M(0x16a94b0), M(0x16a9cf0), M(0x16aa010), M(0x16aa0f0),
                           M(0x16aa800)},
@@ -684,6 +712,35 @@ static const struct game_addrs kRows[] = {
             {M(0x46b8ec), 0xf9401408},    // loaded: ldr x8, [x0, #0x28]; ldr x20, [x8]: the first texture
             {M(0x46b8f4), 0xf9400114},
         },
+        // The vote sent once (coursevote.c, 2.2.1), read 2027-01-01: the message registry's find-by-hash, slot 6 of its
+        // one class, which the send's first step (0xa6db80) reaches by br; the vote send calls it from 0x1d25f00
+        .vl_vtable = M(0x366aa58), .vl_slot = 6, .vl_fn = M(0x25a9200), .vl_ret = M(0x1d25f04),
+        .vl_guard = {
+            {M(0x25a9200), 0xf9400408},   // the lookup: ldr x8, [x0, #8]: the tree's root
+            {M(0x25a9204), 0xb4000148},   // cbz x8
+            {M(0x25a9208), 0xb9400029},   // ldr w9, [x1]: the hash
+            {M(0x25a920c), 0xb940190a},   // ldr w10, [x8, #0x18]: a node's key
+            {M(0x25a9210), 0x6b0a013f},   // cmp w9, w10
+            {M(0x25a922c), 0xaa1f03e0},   // mov x0, xzr: none
+            {M(0x25a9234), 0xf9401100},   // ldr x0, [x8, #0x20]: the message's definition
+            {M(0x25a9238), 0xd65f03c0},   // ret
+            {M(0xa6db80), 0xd0016c08},    // the send's first step: adrp / add (the registry's global)
+            {M(0xa6db84), 0x9123c108},
+            {M(0xa6db8c), 0xf9403108},    // ldr x8, [x8, #0x60]
+            {M(0xa6db90), 0xf9400900},    // ldr x0, [x8, #0x10]: the registry
+            {M(0xa6db98), 0xf9401902},    // ldr x2, [x8, #0x30]: its slot 6
+            {M(0xa6db9c), 0xd61f0040},    // br x2
+            {M(0x1d25ed0), 0xaa0703f5},   // the vote send: mov x21, x7 (opt2 + 4)
+            {M(0x1d25ed4), 0xaa0603f7},   // mov x23, x6: opt2
+            {M(0x1d25ed8), 0xaa0503f4},   // mov x20, x5 (opt1 + 4)
+            {M(0x1d25edc), 0xaa0403f6},   // mov x22, x4: opt1
+            {M(0x1d25ee0), 0xaa0303f8},   // mov x24, x3 (opt0 + 4)
+            {M(0x1d25ee4), 0xaa0203f9},   // mov x25, x2: opt0
+            {M(0x1d25f00), 0x97b51f20},   // bl: the first step (0xa6db80)
+            {M(0x1d25f04), 0xf90027e0},   // str x0, [sp, #0x48]: where the lookup returns (vl_ret)
+            {M(0x1d25f58), 0xa946f3a8},   // ldp x8, x28, [x29, #0x68]: the options are read only after it
+            {M(0x1d25f68), 0xf94033a8},   // ldr x8, [x29, #0x60]: opt3
+        },
         // ---- diagnostic
         .pia_join_step = {M(0x16ea730), M(0x16ea890), M(0x16ea9b0), M(0x16eb1f0), M(0x16eb510), M(0x16eb5f0),
                           M(0x16ebd00)},
@@ -908,6 +965,15 @@ int game_guard_votecard(const struct game_addrs *a) {
     int n = 0;
     for (size_t i = 0; i < sizeof a->vp_guard / sizeof a->vp_guard[0] && a->vp_guard[i].at; i++, n++)
         if (!game_guard_words("vote card", a->vp_guard[i].at, &a->vp_guard[i].word, 1)) return 0;
+    return n > 0;
+}
+
+int game_guard_votelookup(const struct game_addrs *a) {
+    if (!a || !a->vl_fn || !a->vl_vtable || !a->vl_ret) return 0;
+    if (!game_guard_slot("vote lookup", a->vl_vtable, a->vl_slot, a->vl_fn)) return 0;
+    int n = 0;
+    for (size_t i = 0; i < sizeof a->vl_guard / sizeof a->vl_guard[0] && a->vl_guard[i].at; i++, n++)
+        if (!game_guard_words("vote lookup", a->vl_guard[i].at, &a->vl_guard[i].word, 1)) return 0;
     return n > 0;
 }
 

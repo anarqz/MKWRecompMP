@@ -209,6 +209,15 @@ struct game_addrs {
     uint8_t vp_slot;
     uint16_t vp_btn_count, vp_btns, vp_btn_random, vp_btn_tex;
     struct game_guard vp_guard[24];
+    //   The vote sent once (coursevote.c, 2.2.1; 0 vl_fn: off for the build, the host sends the game's options and then
+    //   its own). Read 2027-01-01 in both builds (the same code): the vote send (cv_send's body) calls the message
+    //   registry's find-by-hash vl_fn, slot vl_slot of the registry's one class vl_vtable, through a br in its first
+    //   step, before it reads any option; there x30 is vl_ret (that call alone), x1 &hash, x25/x22/x23 opt0..opt2 and
+    //   [x29+0x60] opt3 (each {type, id, id}). The host writes its vote through them, so the game's one message carries it.
+    //   vl_guard: instruction words that pin all of it (0 at: end of the list).
+    uint64_t vl_vtable, vl_fn, vl_ret;
+    uint8_t vl_slot;
+    struct game_guard vl_guard[28];
     // vrsync.c: the saved VR coefficients (vrsync.h). 0 vs_update: off for the build (1.0.0, 1.8.0).
     //   vs_slot: the address of the vtable slot that holds vs_update, a per-frame update of the online menu's scene
     //     (hooked; it runs the copy of the server's ratings into the save).
@@ -324,6 +333,8 @@ int game_guard_coursevote(const struct game_addrs *a);
 int game_guard_votesend(const struct game_addrs *a);
 // The vote's Random card (vp_*): the slot holds vp_enter, and every vp_guard word holds.
 int game_guard_votecard(const struct game_addrs *a);
+// The vote sent once (vl_*): the slot holds vl_fn, and every vl_guard word holds.
+int game_guard_votelookup(const struct game_addrs *a);
 // vrsync.c's (vs_*): the slot holds vs_update, and every vs_guard word holds.
 int game_guard_vrsync(const struct game_addrs *a);
 // Read-only check of every functional guard of the running build, with one summary line in mkwmp.log (npln.c runs it
