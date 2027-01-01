@@ -20,9 +20,9 @@
 // must be left: the game skips up to 5 per option at random.
 // From 2.0.19 to 2.0.20, 2 races in 3 were on the courses themselves (mixed Classic VS, hacks.h) and every draw of the
 // host left out only the newest 8 races. From 2.0.21 to 2.1.1 the races were the game's own again (intermissions, the
-// user's decision of 2026-12-23) and so was the host's first draw. From 2.1.2 mixed Classic VS is on again (the user's
-// decision of 2026-12-28: about 1 race in 3 an intermission, and Random always 3 laps), and with it the 2.0.19 draws
-// (coursevote_set_mixed). A draw that left an option empty is done again with the newest COURSEVOTE_KEEP_RACED races
+// user's decision of 2026-12-23) and so was the host's first draw. From 2.1.2 to 2.1.16 mixed Classic VS was on again
+// (the user's decision of 2026-12-28: about 1 race in 3 an intermission, and Random always 3 laps), and with it the
+// 2.0.19 draws. From 2.2.0 the host writes the vote (below) and its first draw is the game's own again. A draw that left an option empty is done again with the newest COURSEVOTE_KEEP_RACED races
 // and destinations, then one (below). Only a list's head and count change, never a
 // course in it, and they are put back after it, for the game's other readers.
 //
@@ -41,7 +41,8 @@
 // 0..2 come from the current area's routes (0x2469390 -> 0x1dd9ad0: its CourseEx, the InterStage roads to its
 // neighbours), so they are intermissions. Random takes a far area from the distance-scored list (0x2469800) and one of
 // that area's courses (0x1dd9af0, kept only when 0xca6fd0 says it is a course race), so it is 3 laps until the copy
-// step puts a road over it. The arguments' bit 0 (0x24673c4, 0x2467ec8) would skip the copy, but every caller passes 0.
+// step puts a road over it. The arguments' bit 0 (0x24673c4, 0x2467ec8) skips the copy; the plain draw passes 0, a
+// room's way (0x2467270) 1 when its course rule is 3 (read 2027-01-01).
 // 2.0.21 drew again up to 8 times and left 1 vote in 10 with the copy; players saw RANDOM give an intermission
 // (2026-12-28, two videos). 2.1.2 draws up to 24 times. The game seeds the draw's exclusions from the clock
 // (0xcf4af0), so a draw cannot be found first and repeated, and its send (0x1d25c50) takes 3 arguments on the stack,
@@ -60,6 +61,26 @@
 // VoteCourse keeps a message that comes before it runs: in a normal vote the options are there when it opens, and a game
 // that becomes the host after its own SendVoteElection never sends any.
 // Read in the code and fits the server's log of four frozen votes; not seen in a running game yet.
+//
+// The vote the host writes (2.2.0; the community's decision of 2027-01-01, Normality: "every race has 2 classic tracks
+// and 1 intermission", Random always a course, and the layouts added in 1.8.0/1.9.0 as often as the base ones). Mixed
+// Classic VS (2.1.2 to 2.1.16) is gone: MKW_CLASSIC_VS stays off online for everyone, and the kind of each race is in
+// its option's race id, which the message carries ((type, id) per option; 0x1d25c50) and every game races (a course id
+// is laps, as the game's own Random always was). After the game's own draw and send the host writes:
+//   - one road of the three the game drew (the current area's CourseEx roads, as the game shows them), the intermission;
+//   - for the other two slots a course in each road's destination (what Classic VS showed there), its layout by weight:
+//     the base layout, and the layouts of kBoosted (coursevote.c) as often as it; another area when two share one;
+//   - Random: the game's own when it is a course of an area not shown (it draws only AdditionalCourseAttachments:
+//     0x1dcd200 without its flag, so it is where the added layouts come from today), else an added layout of another
+//     area by the game's weights;
+// then calls the send again with them (its 3 stack arguments below the guest's sp: guest_scratch). Both receivers
+// (0x953df0, 0x782420) overwrite the options, so the guests keep the second set, as 2.1.2's redraws relied on. The
+// table of areas, layouts and roads is vote_courses.c (per build; the servers keep 1.8.0 and 1.9.0 apart); a draw it
+// does not know leaves the game's vote. Only the plain draw: the enter's other ways (another rule's vote, mode 5/6/7;
+// a room whose course rule skips roads) stay the game's. The host's own vote node is set to the same ids (own_vote).
+// In an Alpha build the 2.1.x guests' rule: no road while a 2.1.x guest would have Classic VS on (coursevote_no_road),
+// since what that guest races for a road id is not known. Not proven live yet: the second send, the guests and the
+// host showing a B layout in slots 0..2.
 //
 // A lobby has it while its host has this version. Only online. Nothing is written to a file or the log on the game's
 // thread.
@@ -80,15 +101,17 @@ enum {
 
 // Hook both nodes (1: at least the draw). Call once the game's code is loaded, while hooks can still go in.
 int coursevote_install(const struct game_addrs *a);
-// Mixed Classic VS is on (hacks.h): every draw of the host leaves out only the newest COURSEVOTE_KEEP_RACED races, as
-// in 2.0.19, since 2 races in 3 are on the 30 courses themselves. Call before going online.
-void coursevote_set_mixed(int on);
 // This game's list of raced courses (g + cv_raced): its newest entry (the course of the race now or last raced, the one
 // every player of that race loaded) and `pushes`, its head and count, which change with every course the game adds,
 // also the same course again. 1 when read; 0 before coursevote_install succeeded, while a draw has the list cut, when
 // two reads in a row differ (torn by the game's thread) or the list is unreadable. Any thread (reads only, each
 // pointer checked).
 int coursevote_raced_now(uint32_t *newest, uint32_t *pushes);
+
+// The vote button's Random card with "Classic Track" on it (2.2.0): the texture the mod adds to the RomFS as
+// Layout/<COURSEVOTE_CARD>.Nin_Ounce_NVN2.bntx.zs (romfs/manifest.tsv; tools/vote/make_random_card.py --name). The vote
+// page asks for it on its Random button on the plain way; everywhere else the game's C_Random stays.
+#define COURSEVOTE_CARD "C_RndCls"
 
 // ---- pure logic (tests/test_coursevote.c) --------------------------------------------------------------------------
 // A list of the game: u32 *items +0, s32 capacity +8, s32 head +0xc, s32 count +0x10; entry i (0 the oldest) is at
@@ -109,5 +132,19 @@ void coursevote_uncut(uint8_t *list, const struct coursevote_cut *u);
 // The option (0..2) whose 12 bytes Random (opt[3]) copies; -1 when it copies none, has no course (+4 is 0) or an
 // option is missing (NULL).
 int coursevote_random_copy(const uint8_t *const opt[4]);
+
+// The vote the host writes, from the game's own draw (draw[0..2] the current area's roads, draw[3] its Random) and the
+// newest raced ids (recent, newest first): opt[] the four race ids, road the slot (0..2) of the intermission (-1 with
+// no_road), random_game 1 when Random is the game's own. build: GAME_180 or GAME_190 (their tables). rng: xorshift32
+// state. 1 when composed; 0 when the draw is not the current area's roads in that build's table (the game's vote stays).
+struct coursevote_plan {
+    uint32_t opt[4];
+    int road, random_game;
+};
+int coursevote_compose(int build, const uint32_t draw[4], const uint32_t *recent, int n_recent, int no_road,
+                       uint32_t *rng, struct coursevote_plan *out);
+// The 2.1.x guests' rule: 1 when a vote must have no road, i.e. transition is on and a 2.1.x guest would have Classic VS
+// on after last_raced (2.1.2's hash; 0, nothing raced yet, counts as on).
+int coursevote_no_road(int transition, uint32_t last_raced);
 
 #endif

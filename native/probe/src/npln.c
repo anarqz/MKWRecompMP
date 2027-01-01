@@ -2104,21 +2104,11 @@ static void install_profile_dispatch_trace(void) {
     ac_install(row);
     // The race-end fallback of online races (raceend.h; its own guards; game 1.9.0)
     raceend_install(row);
-    // The options of an online course vote (coursevote.h; its own guards; games 1.8.0 and 1.9.0)
-    // Classic VS for 2 races in 3 (hacks.h) reads the raced course from the same lists: on in 2.0.19 and 2.0.20, off
-    // from 2.0.21 to 2.1.1, on again from 2.1.2 (the user's decision of 2026-12-28: about 1 race in 3 an intermission,
-    // Random always 3 laps). Every player of a lobby must run the same rule (servers' min_mod_version);
-    // MKWMP_NO_MIXED_CLASSIC=1 turns it off for a test, for every player of the lobby.
-    if (coursevote_install(row)) {
-        char off[8] = "";
-        if (plat_getenv("MKWMP_NO_MIXED_CLASSIC", off, sizeof off) && !strcmp(off, "1")) {
-            mlog("hacks: mixed Classic VS off (MKWMP_NO_MIXED_CLASSIC=1): every race after the first an intermission");
-        } else {
-            mlog("hacks: mixed Classic VS on: about 2 races in 3 on a course, 1 in 3 an intermission");
-            coursevote_set_mixed(1);
-            hacks_set_raced(coursevote_raced_now);
-        }
-    }
+    // The options of an online course vote (coursevote.h; its own guards; games 1.8.0 and 1.9.0): from 2.2.0 the host
+    // writes the vote (2 courses, 1 road, Random a course; the community's decision of 2027-01-01). Mixed Classic VS
+    // (2.1.2 to 2.1.16, hacks.h) is gone: without a reader of the raced course (hacks_set_raced) Classic VS stays off
+    // online for everyone, and each race's kind is in the race id its option carries.
+    coursevote_install(row);
     // The saved VR coefficients, so the online menu shows the server's VR (vrsync.h; its own guards; game 1.9.0)
     vrsync_install(row);
     // The game's online calls: the failed ones in the log for everyone, all of them in Debug mode (grpchook.h; own guards)

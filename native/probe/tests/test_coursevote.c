@@ -7,7 +7,7 @@
 //   $zig = "C:\Users\alcmo\tools\zig-x86_64-windows-0.15.2\zig.exe"; $s = "native\probe\src"; $n = "npln\mod-core\src"
 //   & $zig cc -target x86_64-windows-gnu -O2 -Wall -Wextra -Werror -I$n -I$n\online -o scratch\test_coursevote.exe `
 //       native\probe\tests\test_coursevote.c native\probe\tests\stub_coff.c $s\coursevote.c $s\guesthook.c `
-//       $s\gameaddrs.c $s\presence_feed.c $s\log.c $n\plat_win.c
+//       $s\gameaddrs.c $s\vote_courses.c $s\ui\strings.c $s\presence_feed.c $s\log.c $n\plat_win.c
 //   scratch\test_coursevote.exe host <folder for its mkwmp.log>
 //   scratch\test_coursevote.exe plugin <another folder>
 #undef NDEBUG
@@ -19,6 +19,7 @@
 #include "../src/gameaddrs.h"
 #include "../src/guesthook.h"
 #include "../src/log.h"
+#include "../src/vote_courses.h"
 #include "plat.h"
 
 RtApi g_rt;
@@ -99,13 +100,31 @@ static void test_lists(void) {
 
 // ---- the fake nodes
 enum { FN_DRAW = 0x1000, FN_VOTE = 0x2000, FN_HOST = 0x3000, FN_CONN = 0x4000, FN_OTHER = 0x5000, COURSES = 30 };
+// the vote the host writes: the send, the context, the clock's two parts and the room
+enum { FN_SEND = 0x6000, FN_CTX = 0x7000, FN_TA = 0x8000, FN_TB = 0x9000, FN_RA = 0xa000, FN_RB = 0xb000 };
+enum { FN_PAGE = 0xc000, FN_TEX = 0xd000 };   // the vote page's layout (vp_enter) and the texture request
+enum { CTX = 0xc7c7, ROOMS = 0x4242, TA = 123456789012ull, TB = -4321 };
 enum { AREA = 1000 };   // the list of destinations holds areas, never the id of a course (0xca4e20, 0x6d5230)
 static struct game_addrs A;
-static uint64_t g_vt[32], g_vt2[32], g_vtv[32], g_vtv2[32], g_global;
+static uint64_t g_vt[32], g_vt2[32], g_vtv[32], g_vtv2[32], g_vtp[64], g_global;
 static _Alignas(16) uint8_t g_node[0x100], g_gen[0x40], g_vote[0x100], g_got[4][12], g_g[0x300], g_opt[4][12];
+static _Alignas(16) uint8_t g_stack[4096], g_room[0x100];
+#define SP (host(g_stack) + sizeof g_stack)
 static List g_raced, g_dests;
 static int g_draws, g_votes, g_sent, g_connected = 1, g_courses = COURSES, g_is_host = 1, g_saw_raced, g_saw_dests;
 static int g_copies, g_copy_from;   // the host's next g_copies draws copy option g_copy_from over Random, as 1.9.0's
+// With roads: the host's draw gives the first three roads (from g_road_skip on) of area g_roads_from in 1.9.0's table,
+// and Random g_random_id (0: a copy of option 1)
+static int g_roads_from = -1, g_road_skip, g_sends, g_room_on;
+static uint32_t g_random_id, g_mode, g_msg[4][2];
+static uint64_t g_clock = 0x5151, g_clock_ptr, g_msg_time;
+
+static int road_slots_from(int area, int skip, uint32_t out[3]) {
+    int k = 0;
+    for (int i = 0; i < VOTE_ROAD_COUNT && k < 3; i++)
+        if (VOTE_ROADS[i].from == area && skip-- <= 0) out[k++] = VOTE_ROADS[i].id;
+    return k == 3;
+}
 
 // The host's draw (here: the first four courses not left out: the raced list, and the two neighbours, id +- 1, of every
 // destination but the newest; the course at +4 and +8, the type at +0 left as it is). Nothing on anyone else.
@@ -114,6 +133,14 @@ static void game_draw(Cpu *c) {
     c->x[0] = 0x7777;
     if (!g_connected || !g_is_host) return;
     g_sent++;
+    if (g_roads_from >= 0) {
+        uint32_t r[3];
+        assert(road_slots_from(g_roads_from, g_road_skip, r));
+        for (int i = 0; i < 3; i++) w32(g_opt[i], 0), w32(g_opt[i] + 4, r[i]), w32(g_opt[i] + 8, r[i]);
+        if (g_random_id) w32(g_opt[3], 0), w32(g_opt[3] + 4, g_random_id), w32(g_opt[3] + 8, g_random_id);
+        else memcpy(g_opt[3], g_opt[1], 12);
+        return;
+    }
     uint32_t v[64], out[128];
     int n = g_saw_raced = list_get(&g_raced, v), m = 0;
     for (int i = 0; i < n; i++) out[m++] = v[i];
@@ -129,14 +156,40 @@ static void game_draw(Cpu *c) {
 // VoteCourse's update (0x1d46d1c): in a session a guest waits for all four options, the host goes on
 static int got_all(void) { return r32(g_got[0] + 4) && r32(g_got[1] + 4) && r32(g_got[2] + 4) && r32(g_got[3] + 4); }
 static void game_vote(Cpu *c) {
-    assert(c->pc == FN_VOTE && c->sp == 0x5555 && c->x[1] == 0x1234 && c->x[19] == 0x1919);   // as they came
+    assert(c->pc == FN_VOTE && c->sp == SP && c->x[1] == 0x1234 && c->x[19] == 0x1919);   // as they came
     g_votes++;
     if (!g_vote[A.vc_made] && (g_is_host || got_all())) g_vote[A.vc_made] = 1;
     c->x[0] = 0x8888;
 }
+static uint64_t r64(const uint8_t *p) { uint64_t v; memcpy(&v, p, 8); return v; }
+// The send (0x1d25c50): x0 ctx, x1 &hash, x2..x7 options 0..2 and their ids, [sp] option 3, [sp+8] its id,
+// [sp+0x10] &time; what the message would carry: (type, id) per option
+static void game_send(Cpu *c) {
+    g_sends++, g_sent++;
+    assert(c->x[0] == CTX && r32((const uint8_t *)(uintptr_t)c->x[1]) == (int32_t)0x92a5f285u);
+    assert(c->sp % 16 == 0 && c->sp < SP && c->sp >= host(g_stack));   // below the caller's sp, on its stack
+    const uint8_t *sp = (const uint8_t *)(uintptr_t)c->sp;
+    uint64_t p[4][2] = {{c->x[2], c->x[3]}, {c->x[4], c->x[5]}, {c->x[6], c->x[7]}, {r64(sp), r64(sp + 8)}};
+    for (int i = 0; i < 4; i++) {
+        assert(p[i][0] == host(g_opt[i]) && p[i][1] == p[i][0] + 4);
+        g_msg[i][0] = (uint32_t)r32((const uint8_t *)(uintptr_t)p[i][0]);
+        g_msg[i][1] = (uint32_t)r32((const uint8_t *)(uintptr_t)p[i][1]);
+    }
+    g_msg_time = r64((const uint8_t *)(uintptr_t)r64(sp + 16));
+    c->x[0] = 0;
+}
+static void game_page(Cpu *c), game_tex(Cpu *c);   // test_card's
 static int game_run(Cpu *c, uint64_t fn) {
     if (fn == FN_DRAW) game_draw(c);
+    else if (fn == FN_PAGE) game_page(c);
+    else if (fn == FN_TEX) game_tex(c);
     else if (fn == FN_VOTE) game_vote(c);
+    else if (fn == FN_SEND) game_send(c);
+    else if (fn == FN_CTX) assert(c->x[0] == host(g_node)), c->x[0] = CTX;
+    else if (fn == FN_TA) assert(c->x[0] == g_clock && c->x[1] == CTX), c->x[0] = TA;
+    else if (fn == FN_TB) c->x[0] = 0xffffffff00000000ull | (uint32_t)(int32_t)TB;   // only w0 counts, signed
+    else if (fn == FN_RA) c->x[0] = ROOMS;
+    else if (fn == FN_RB) assert(c->x[0] == ROOMS), c->x[0] = g_room_on ? host(g_room) : 0;
     else if (fn == FN_HOST) assert(g_connected), c->x[0] = 0xabc00 | (uint64_t)g_is_host;   // only w0's bit 0 counts
     else if (fn == FN_CONN) c->x[0] = 0xabc00 | (uint64_t)g_connected;
     else return 0;
@@ -165,14 +218,14 @@ static uint64_t fake_call(Cpu *c, uint64_t fn, int n, ...) {
     return x0;
 }
 static int fake_host_fn_at(uint64_t at, GuestFn fn) { g_hook[g_hooks].at = at, g_hook[g_hooks++].fn = fn; return 1; }
-static int fake_override(uint64_t at, GuestFn fn) { assert(at == FN_DRAW || at == FN_VOTE); return fake_host_fn_at(at, fn); }
+static int fake_override(uint64_t at, GuestFn fn) { assert(at == FN_DRAW || at == FN_VOTE || at == FN_PAGE); return fake_host_fn_at(at, fn); }
 static uint64_t fake_call_original(Cpu *c) { assert(game_run(c, c->pc)); return c->x[0]; }
 
 static void run(uint8_t *node, const uint64_t *vt, int slot, uint64_t want) {
     Cpu c;
     memset(&c, 0, sizeof c);
     w64(node, host(vt));
-    c.x[0] = host(node), c.pc = vt[slot], c.sp = 0x5555, c.x[1] = 0x1234, c.x[19] = 0x1919;
+    c.x[0] = host(node), c.pc = vt[slot], c.sp = SP, c.x[1] = 0x1234, c.x[19] = 0x1919;
     int before = g_votes, hooked = 0;
     for (int i = 0; i < g_hooks; i++)
         if (g_hook[i].at == vt[slot]) {
@@ -223,7 +276,21 @@ static void install(void) {
     g_rt.call = fake_call;
     if (g_plugin) g_rt.override_address = fake_override, g_rt.call_original = fake_call_original;
     else g_rt.host_fn_at = fake_host_fn_at;
+    // the vote the host writes
+    assert(r190->cv_send && r180->cv_send && !game_addrs_for(GAME_100)->cv_send && r190->build == GAME_190);
+    assert(r190->cv_send_guard[sizeof A.cv_send_guard / sizeof A.cv_send_guard[0] - 1].at == 0);
+    A.cv_send = FN_SEND, A.cv_ctx = FN_CTX, A.cv_time_a = FN_TA, A.cv_time_b = FN_TB, A.cv_room_a = FN_RA;
+    A.cv_room_b = FN_RB, g_clock_ptr = host(&g_clock), A.cv_time_obj = host(&g_clock_ptr);
+    w64(g_g + A.cv_mode, host(&g_mode));
+    memset(A.cv_send_guard, 0, sizeof A.cv_send_guard);
+    A.cv_send_guard[0].at = host(&word), A.cv_send_guard[0].word = word;
     struct game_addrs bad = A;
+    assert(game_guard_votesend(&A));
+    bad.cv_send_guard[0].word++;
+    assert(!game_guard_votesend(&bad) && !game_guard_votesend(NULL));
+    bad = A, bad.cv_send = 0;
+    assert(!game_guard_votesend(&bad));
+    bad = A;
     assert(game_guard_coursevote(&A));
     bad.cv_guard[0].word++;
     assert(!game_guard_coursevote(&bad));
@@ -231,8 +298,24 @@ static void install(void) {
     assert(!game_guard_coursevote(&bad) && !game_guard_coursevote(NULL));
     bad = A, bad.vc_update = FN_OTHER;
     assert(!game_guard_coursevote(&bad) && !g_hooks);
-    assert(coursevote_install(&A) == 1 && coursevote_install(&A) == 1 && g_hooks == 2);
+    // the Random card
+    assert(r190->vp_enter && r180->vp_enter && !game_addrs_for(GAME_100)->vp_enter && r190->vp_slot == r180->vp_slot);
+    assert(r190->vp_guard[sizeof A.vp_guard / sizeof A.vp_guard[0] - 1].at == 0);
+    assert(r190->vp_btn_tex == r180->vp_btn_tex && r190->vp_btn_random == r180->vp_btn_random && r190->vp_btns == r180->vp_btns);
+    A.vp_vtable = host(g_vtp), A.vp_enter = FN_PAGE, A.vp_tex_request = FN_TEX;
+    g_vtp[A.vp_slot] = FN_PAGE;
+    memset(A.vp_guard, 0, sizeof A.vp_guard);
+    A.vp_guard[0].at = host(&word), A.vp_guard[0].word = word;
+    assert(game_guard_votecard(&A));
+    bad = A, bad.vp_guard[0].word++;
+    assert(!game_guard_votecard(&bad) && !game_guard_votecard(NULL));
+    bad = A, bad.vp_enter = FN_OTHER;
+    assert(!game_guard_votecard(&bad));
+    bad = A, bad.vp_tex_request = 0;
+    assert(!game_guard_votecard(&bad));
+    assert(coursevote_install(&A) == 1 && coursevote_install(&A) == 1 && g_hooks == 3);
     assert(logged("a new host sends options when there are none (on)"));
+    assert(logged("course vote: Random card on (\"Classic Track\": " COURSEVOTE_CARD ")"));
 }
 
 // 24 races on courses 1..24 (the newest 24), the last 7 destinations among them
@@ -329,12 +412,12 @@ static void held_frame(void) {   // the game's update is left out, the registers
     Cpu c;
     memset(&c, 0, sizeof c);
     w64(g_vote, host(g_vtv));
-    c.x[0] = host(g_vote), c.sp = 0x5555, c.x[1] = 0x1234, c.pc = g_plugin ? FN_VOTE : g_vtv[A.vc_slot];
+    c.x[0] = host(g_vote), c.sp = SP, c.x[1] = 0x1234, c.pc = g_plugin ? FN_VOTE : g_vtv[A.vc_slot];
     uint64_t pc = c.pc;
     int before = g_votes;
     for (int i = 0; i < g_hooks; i++)
         if (g_hook[i].at == g_vtv[A.vc_slot]) g_hook[i].fn(&c);
-    assert(g_votes == before && c.x[0] == host(g_vote) && c.x[1] == 0x1234 && c.sp == 0x5555 && c.pc == pc && !g_vote[A.vc_made]);
+    assert(g_votes == before && c.x[0] == host(g_vote) && c.x[1] == 0x1234 && c.sp == SP && c.pc == pc && !g_vote[A.vc_made]);
 }
 
 static void test_new_host(void) {
@@ -444,28 +527,233 @@ static void test_random(void) {
     g_copies = 0;
 }
 
-// ---- mixed Classic VS (2.1.2, as 2.0.19): every draw of the host leaves out only the newest COURSEVOTE_KEEP_RACED
-// races, the destinations as the game has them; the lists as they were after it. Off again: the game's own lists.
-static void test_mixed(void) {
+// ---- the vote the host writes (2.2.0): the pure composition on both builds' real tables
+enum { SFC = 22, CINEMA = 5, LAGOON = 16 };
+static const uint32_t kOnly190[] = {3518314155u, 1491363190u, 1161979908u, 204907104u, 4065453109u, 1356640547u,
+                                    4087228326u, 1739925307u};   // the layouts 1.9.0 added (AirshipFortress B, ...)
+static const uint32_t kBatch1[] = {3518314155u, 1491363190u, 1161979908u, 2522633878u};
+static const struct vote_area *tab(int build) { return build == GAME_180 ? VOTE_AREAS_180 : VOTE_AREAS_190; }
+static int course_area(int build, uint32_t id, int *k) {
+    for (int a = 0; a < VOTE_AREA_COUNT; a++)
+        for (int j = 0; j < tab(build)[a].n; j++)
+            if (tab(build)[a].id[j] == id) return *k = j, a;
+    return -1;
+}
+static int road_index(uint32_t id) {
+    for (int i = 0; i < VOTE_ROAD_COUNT; i++)
+        if (VOTE_ROADS[i].id == id) return i;
+    return -1;
+}
+static int in(const uint32_t *v, size_t n, uint32_t id) {
+    for (size_t i = 0; i < n; i++)
+        if (v[i] == id) return 1;
+    return 0;
+}
+static uint32_t fmix(uint32_t h) { h ^= h >> 16, h *= 0x85ebca6bu, h ^= h >> 13, h *= 0xc2b2ae35u; return h ^ (h >> 16); }
+
+static void test_compose(void) {
+    uint32_t rng = 12345, t = 777;
+    struct coursevote_plan p;
+    static const int builds[2] = {GAME_180, GAME_190};
+    long sfc[VOTE_MAX_LAYOUTS] = {0}, randoms = 0, randoms_added = 0, votes = 0;
+    for (int b = 0; b < 2; b++) {
+        const int build = builds[b];
+        const struct vote_area *ar = tab(build);
+        for (int from = 0; from < VOTE_AREA_COUNT; from++) {
+            int rs[VOTE_ROAD_COUNT], n = 0;
+            for (int i = 0; i < VOTE_ROAD_COUNT; i++)
+                if (VOTE_ROADS[i].from == from) rs[n++] = i;
+            if (n < 3) continue;
+            for (int trial = 0; trial < 400; trial++) {
+                int pick[3];
+                for (int i = 0; i < 3; i++) {   // three different roads of the area, as the game draws them
+                    int again;
+                    do {
+                        t = t * 1103515245u + 12345u;
+                        pick[i] = rs[(t >> 8) % (uint32_t)n];
+                        again = 0;
+                        for (int j = 0; j < i; j++) again |= pick[j] == pick[i];
+                    } while (again);
+                }
+                uint32_t draw[4] = {VOTE_ROADS[pick[0]].id, VOTE_ROADS[pick[1]].id, VOTE_ROADS[pick[2]].id, 0};
+                int ra = (int)((t >> 4) % VOTE_AREA_COUNT);   // Random: a copy, or a course of any area
+                draw[3] = trial % 3 == 0 ? draw[1] : ar[ra].id[(t >> 12) % ar[ra].n];
+                int no_road = trial % 5 == 0;
+                assert(coursevote_compose(build, draw, NULL, 0, no_road, &rng, &p));
+                votes++;
+                uint32_t used = 1u << from;
+                int roads = 0;
+                for (int i = 0; i < 3; i++) {
+                    int area, k = 0;
+                    if (i == p.road) {
+                        assert(p.opt[i] == draw[i]);
+                        roads++, area = VOTE_ROADS[road_index(draw[i])].to;
+                    } else {   // a course: its area's base layout or a boosted one
+                        area = course_area(build, p.opt[i], &k);
+                        assert(area >= 0 && (k == 0 || in(kBatch1, 4, p.opt[i])));
+                        if (area == SFC) sfc[k]++;
+                    }
+                    assert(!(used >> area & 1));   // four different areas, none the current one
+                    used |= 1u << area;
+                }
+                assert(roads == !no_road && (no_road ? p.road == -1 : p.road >= 0 && p.road < 3));
+                int k3 = 0, a3 = course_area(build, p.opt[3], &k3);
+                assert(a3 >= 0 && !(used >> a3 & 1));   // Random: a course of another area
+                if (p.random_game) assert(p.opt[3] == draw[3]);
+                else randoms++, randoms_added += k3 > 0;
+                if (draw[3] != draw[1] && !(used >> course_area(build, draw[3], &k3) & 1)) assert(p.random_game);
+                for (int i = 0; build == GAME_180 && i < 4; i++) assert(!in(kOnly190, 8, p.opt[i]));
+            }
+        }
+    }
+    // SNES Mario Circuit: the base layout (G) and route 2 (B) alike in the two courses, routes 1 and 3 never there
+    assert(sfc[1] == 0 && sfc[3] == 0 && sfc[0] > 200 && sfc[2] > 200);
+    assert(sfc[2] * 10 > (sfc[0] + sfc[2]) * 4 && sfc[2] * 10 < (sfc[0] + sfc[2]) * 6);
+    assert(randoms > 1000 && randoms_added * 10 > randoms * 8);   // a picked Random is an added layout, as the game's
+    // the areas raced lately are left to Random last: every area with added layouts but Boo Cinema raced lately
+    uint32_t road3[3], recent[VOTE_AREA_COUNT];
+    int nr = 0;
+    assert(road_slots_from(LAGOON, 0, road3));
+    for (int a = 0; a < VOTE_AREA_COUNT; a++)
+        if (VOTE_AREAS_190[a].n > 1 && a != CINEMA) recent[nr++] = VOTE_AREAS_190[a].id[0];
+    for (int i = 0; i < 50; i++) {
+        uint32_t draw[4] = {road3[0], road3[1], road3[2], road3[1]};
+        int k;
+        assert(coursevote_compose(GAME_190, draw, recent, nr, 0, &rng, &p));
+        assert(!p.random_game && course_area(GAME_190, p.opt[3], &k) == CINEMA && k > 0);
+    }
+    // not a draw the table knows: a course in a road's slot, roads of two areas, another build
+    uint32_t bad[4] = {VOTE_AREAS_190[0].id[0], road3[1], road3[2], 0};
+    assert(!coursevote_compose(GAME_190, bad, NULL, 0, 0, &rng, &p) && p.road == -1);
+    uint32_t other[3];
+    assert(road_slots_from(CINEMA, 0, other));
+    uint32_t mixed[4] = {road3[0], other[1], road3[2], 0}, good[4] = {road3[0], road3[1], road3[2], 0};
+    assert(!coursevote_compose(GAME_190, mixed, NULL, 0, 0, &rng, &p));
+    assert(!coursevote_compose(GAME_100, good, NULL, 0, 0, &rng, &p) && coursevote_compose(GAME_190, good, NULL, 0, 0, &rng, &p));
+    assert(!coursevote_compose(GAME_190, NULL, NULL, 0, 0, &rng, &p));
+    // the 2.1.x guests' rule: off without the transition; with it, a road only after a course whose hash says so
+    uint32_t road_after = 0, course_after = 0;
+    for (uint32_t c = 1; !road_after || !course_after; c++) *(fmix(c) % 3 == 0 ? &road_after : &course_after) = c;
+    assert(!coursevote_no_road(0, 0) && !coursevote_no_road(0, course_after) && !coursevote_no_road(0, road_after));
+    assert(coursevote_no_road(1, 0) && coursevote_no_road(1, course_after) && !coursevote_no_road(1, road_after));
+    printf("course vote: %ld votes composed; SNES Mario Circuit in the courses: G %ld, B %ld\n", votes, sfc[0], sfc[2]);
+}
+
+// ---- the vote the host writes, through the hooks: written into the node's options, sent again with the game's send
+// (registers, stack arguments, time), the host's own vote node set to it; the game's vote for other ways
+static void test_author(void) {
     lay_out();
-    List r = g_raced, d = g_dests;
-    coursevote_set_mixed(1);
-    new_vote(1), draw(g_vt);
-    assert(g_sent == 1 && g_saw_raced == COURSEVOTE_KEEP_RACED && g_saw_dests == 7);
-    for (int i = 0; i < 4; i++) assert(option(i) == 1 + i);   // only 17..24 left out
-    assert(!memcmp(&r, &g_raced, sizeof r) && !memcmp(&d, &g_dests, sizeof d));
-    // a copied Random is drawn again the same way
-    new_vote(1), g_copies = 2, g_copy_from = 0, draw(g_vt);
-    assert(g_sent == 3 && !g_copies && g_saw_raced == COURSEVOTE_KEEP_RACED && option(3) == 4);
-    // a new host that draws inside the vote too
+    const uint32_t cinema_b = 904505590u;   // Race_Cinema_B_00: far from Salty Salty Speedway
+    uint32_t r[3];
+    assert(road_slots_from(LAGOON, 0, r));
+    g_roads_from = LAGOON, g_road_skip = 0, g_random_id = cinema_b;
+    new_vote(1), g_sends = 0, draw(g_vt);
+    assert(g_sends == 1 && g_sent == 2);   // the game's own send and ours
+    int roads = 0;
+    for (int i = 0; i < 4; i++) {
+        assert(!r32(g_opt[i]) && r32(g_opt[i] + 4) == r32(g_opt[i] + 8));   // as the game writes: type 0, id, id
+        assert(g_msg[i][0] == 0 && g_msg[i][1] == (uint32_t)option(i));    // what the message carries
+        if (i < 3) roads += (uint32_t)option(i) == r[i];
+    }
+    assert(roads == 1 && (uint32_t)option(3) == cinema_b);
+    assert(g_msg_time == (uint64_t)((int64_t)TA + TB) / 1000u);
+    assert(logged("wrote and sent the vote: ") && logged("Random the game's; mode 0, flags 00000000)"));
+    vote_frame();   // the host's own vote node: the ids it sent
+    for (int i = 0; i < 4; i++) assert(!r32(g_got[i]) && r32(g_got[i] + 4) == option(i));
+    assert(logged("this game's own vote had other options than the ones it sent: set to them"));
+    // a copied Random: an added layout of an area not shown
+    g_random_id = 0, new_vote(1), g_sends = 0, draw(g_vt);
+    int k = 0;
+    assert(g_sends == 1 && course_area(GAME_190, (uint32_t)option(3), &k) >= 0 && k > 0 && logged("Random picked"));
+    // another rule's vote (mode 5): the game's, with Random drawn again as before
+    g_mode = 5, new_vote(1), g_sends = 0, draw(g_vt);
+    assert(!g_sends && g_sent == 1 + COURSEVOTE_RANDOM_TRIES && logged("the vote is the game's: mode 5, flags 00000000"));
+    g_mode = 0, g_random_id = cinema_b;
+    // a room's way: its course rule 3 is the game's; another rule, or no room, is written
+    w32(g_g + A.cv_flags, 1u << 13), g_room_on = 1, w32(g_room + A.cv_room_rule, 3);
+    new_vote(1), g_sends = 0, draw(g_vt);
+    assert(!g_sends && logged("the vote is the game's: mode 0, flags 00002000"));
+    w32(g_room + A.cv_room_rule, 2), new_vote(1), g_sends = 0, draw(g_vt);
+    assert(g_sends == 1);
+    g_room_on = 0, new_vote(1), g_sends = 0, draw(g_vt);
+    assert(g_sends == 1);
+    w32(g_g + A.cv_flags, 0);
+    // a guest draws and sends nothing
+    new_vote(0), g_sends = 0, draw(g_vt);
+    assert(!g_sends && !g_sent);
+    // a guest that waited without options becomes the host: it draws, writes, sends, and votes on what it wrote
     new_vote(0), memset(g_opt, 0, sizeof g_opt), enter_send(), vote_frame();
     for (int i = 0; i < 4; i++) plat_sleep_ms(COURSEVOTE_GRACE_MS / 4 + 25), vote_frame();
-    g_is_host = 1, vote_frame();
-    assert(g_sent == 1 && got_all() && g_saw_raced == COURSEVOTE_KEEP_RACED && r32(g_got[0] + 4) == 1);
-    assert(!memcmp(&r, &g_raced, sizeof r) && !memcmp(&d, &g_dests, sizeof d));
-    coursevote_set_mixed(0);
-    new_vote(1), draw(g_vt);
-    assert(g_saw_raced == 24 && option(0) == 25);
+    g_sends = 0, g_is_host = 1, vote_frame();
+    assert(g_sends == 1 && got_all() && g_vote[A.vc_made] == 1);
+    for (int i = 0; i < 4; i++) assert(r32(g_got[i] + 4) == option(i));
+    roads = 0;
+    for (int i = 0; i < 3; i++) roads += (uint32_t)option(i) == r[i];
+    assert(roads == 1);
+    // a draw the table does not know (the fake courses 1..30): the game's vote
+    g_roads_from = -1, g_random_id = 0;
+    new_vote(1), g_sends = 0, draw(g_vt);
+    assert(!g_sends && logged("is not the current area's roads"));
+}
+
+// ---- the vote's Random card (gameaddrs.h vp_*): the page lays its buttons out and asks C_Random for the Random one; on
+// the plain way the mod then asks its own card for that holder, and for no other button
+static _Alignas(16) uint8_t g_page[0xd00], g_btn[4][0x700];
+static uint64_t g_btns[4];
+static int g_pages, g_texs;
+static char g_tex[4][16];   // what each button's holder was last asked for
+static void game_page(Cpu *c) {
+    assert(c->x[0] == host(g_page));
+    g_pages++;
+    for (int i = 0; i < 4; i++) snprintf(g_tex[i], sizeof g_tex[i], "%s", g_btn[i][A.vp_btn_random] ? "C_Random" : "course");
+    c->x[0] = 1;
+}
+static void game_tex(Cpu *c) {   // (holder, &{name}, options[6]), both in guest memory below the caller's sp
+    g_texs++;
+    int b = -1;
+    for (int i = 0; i < 4; i++)
+        if (c->x[0] == host(g_btn[i] + A.vp_btn_tex)) b = i;
+    assert(b >= 0 && c->x[1] < SP && c->x[1] >= host(g_stack) && c->x[2] < SP && c->x[2] >= host(g_stack));
+    static const uint8_t opts[6] = {0, 0, 0, 0, 1, 1};
+    assert(!memcmp((const void *)(uintptr_t)c->x[2], opts, 6));
+    const char *name = (const char *)(uintptr_t)r64((const uint8_t *)(uintptr_t)c->x[1]);
+    assert((uint64_t)(uintptr_t)name < SP && (uint64_t)(uintptr_t)name >= host(g_stack));
+    snprintf(g_tex[b], sizeof g_tex[b], "%s", name);
+    c->x[0] = 0;
+}
+static void page(void) {
+    Cpu c;
+    memset(&c, 0, sizeof c);
+    w64(g_page, host(g_vtp));
+    c.x[0] = host(g_page), c.pc = g_vtp[A.vp_slot], c.sp = SP, c.x[19] = 0x1919;
+    int hooked = 0, before = g_pages;
+    for (int i = 0; i < g_hooks; i++)
+        if (g_hook[i].at == g_vtp[A.vp_slot]) {
+            if (!g_plugin) c.pc = FN_PAGE;
+            g_hook[i].fn(&c), hooked = 1;
+        }
+    assert(hooked && c.x[0] == 1 && g_pages == before + 1 && c.sp == SP && c.x[19] == 0x1919);
+}
+static void test_card(void) {
+    for (int i = 0; i < 4; i++) g_btns[i] = host(g_btn[i]), g_btn[i][A.vp_btn_random] = i == 3;
+    w32(g_page + A.vp_btn_count, 4), w64(g_page + A.vp_btns, host(g_btns));
+    g_mode = 0, w32(g_g + A.cv_flags, 0), g_room_on = 0;
+    page();   // the plain way: Random gets ours, the courses keep theirs
+    assert(g_texs == 1 && !strcmp(g_tex[3], COURSEVOTE_CARD) && !strcmp(g_tex[0], "course") && !strcmp(g_tex[2], "course"));
+    assert(logged("the vote's Random card: " COURSEVOTE_CARD " (1 of 4 button(s)"));
+    g_mode = 5, page();   // another rule's vote: the game's
+    assert(g_texs == 1 && !strcmp(g_tex[3], "C_Random"));
+    g_mode = 0, w32(g_g + A.cv_flags, 1u << 13), g_room_on = 1, w32(g_room + A.cv_room_rule, 3);
+    page();   // a room whose own rule skips roads: the game's
+    assert(g_texs == 1 && !strcmp(g_tex[3], "C_Random"));
+    w32(g_room + A.cv_room_rule, 0), page();   // a room as plain as the plain draw: ours
+    assert(g_texs == 2 && !strcmp(g_tex[3], COURSEVOTE_CARD));
+    w32(g_g + A.cv_flags, 0), g_room_on = 0;
+    g_btn[3][A.vp_btn_random] = 0, page();   // no button shows Random
+    assert(g_texs == 2 && logged("none shows Random (0 of 4"));
+    w32(g_page + A.vp_btn_count, 0x7fff), page();   // a count no page has: nothing read past it
+    assert(g_texs == 2);
+    w32(g_page + A.vp_btn_count, 4), g_btn[3][A.vp_btn_random] = 1;
 }
 
 int main(int argc, char **argv) {
@@ -479,8 +767,10 @@ int main(int argc, char **argv) {
     test_first_draw();
     test_new_host();
     test_random();
-    test_mixed();
-    printf("course vote (%s): the lists, the guards, the draw, the empty options, the new host, Random, mixed and their log "
-           "passed\n", argv[1]);
+    test_compose();
+    test_author();
+    test_card();
+    printf("course vote (%s): the lists, the guards, the draw, the empty options, the new host, Random, the vote the host "
+           "writes, the Random card and their log passed\n", argv[1]);
     return 0;
 }

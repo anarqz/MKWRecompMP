@@ -34,6 +34,7 @@ tests/test_ingame.cpp for the host (Windows or Linux) and runs it: a fake plugin
     build/plugin/mod/mkwmp/mod.json
     build/plugin/mod/mkwmp/i18n/<lang>.json              (the mod's texts, which the runtime reads: i18n/*.json but map.json)
     build/plugin/mod/mkwmp/CHANGELOG.md                  (the repository's, for Options > What's New)
+    build/plugin/mod/mkwmp/romfs/manifest.tsv, Layout/   (files the mod adds to the game's RomFS: the vote's Random card)
     build/plugin/mod/mkwmp/LICENSE, NOTICE.md, licenses/ (the repository's, and tools/release/licenses/)
     build/plugin/mod/mkwmp/plugin/mkwmp.dll, mkwmp.so    (only libraries with mkw_plugin_init go in plugin/: the
                                                          runtime loads every one there)
@@ -124,6 +125,8 @@ NATIVE_UI = NATIVE_UI + ["ui/page_whatsnew.c"]
 # the Discord invitation, once per player from the overlay's tab Online, with the banner from assets/ (ui/page_community.c)
 NATIVE_UI = NATIVE_UI + ["ui/page_community.c"]
 ASSETS = HERE / "assets"
+# the mod's own RomFS files (tools/vote/make_random_card.py writes them): --package ships them as romfs/
+ROMFS = HERE / "romfs"
 # Options > Support: Found a Bug? (the logs as a zip: the SDK's part), Debug Mode, Performance log (mkw.ini lines:
 # online/perflog.c); plat_files_*.c: folders
 NATIVE_UI = NATIVE_UI + ["ui/page_support.c", "ui/clean.c", "online/perflog.c"]
@@ -502,6 +505,10 @@ def package(version):
     # the pictures the pages read from the mod's folder (ui/page_community.c: assets/community-*.{jpg,png})
     shutil.copytree(ASSETS, mod / "assets")
     print("package:", (mod / "assets").relative_to(root), flush=True)
+    # the files the mod adds to the game's RomFS, which the runtime loads at start from the mod's romfs/manifest.tsv:
+    # the vote button's Random card with "Classic Track" (tools/vote/make_random_card.py; coursevote.c asks for it)
+    shutil.copytree(ROMFS, mod / "romfs")
+    print("package:", (mod / "romfs").relative_to(root), flush=True)
     meta = {"title": "MKWRecompMP", "version": version, "has_plugin": True}
     (mod / "mod.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
     folders.refuse("package", ((f.relative_to(root).as_posix(), f.read_bytes()) for f in sorted(mod.rglob("*")) if f.is_file()))

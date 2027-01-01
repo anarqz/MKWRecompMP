@@ -184,6 +184,31 @@ struct game_addrs {
     uint8_t cv_slot, vc_slot;
     uint16_t cv_gen, cv_options, cv_raced, cv_dests, vc_made, vc_options;
     struct game_guard cv_guard[56];
+    //   The vote the host writes (coursevote.h, 2.2.0; 0 cv_send: off for the build, the game's own options). All in
+    //   SendVoteElection's enter (1.9.0 0x1d25850), read 2027-01-01 in both builds:
+    //   cv_send(ctx, &hash, opt0, opt0 + 4, opt1, opt1 + 4, opt2, opt2 + 4, [sp] opt3, [sp+8] opt3 + 4,
+    //     [sp+0x10] &time): the message 0x92a5f285 with each option's type and race id. ctx = cv_ctx(node).
+    //   time = (cv_time_a([[cv_time_obj]], ctx) + (int32_t)cv_time_b()) / 1000 (the receivers parse it and drop it).
+    //   The enter's way: *[g + cv_mode] 5, 6 or 7 is another rule's vote; else [g + cv_flags] bit 13 clear is the plain
+    //   draw, set a room's way, whose draw skips roads and Random's copy when the room cv_room_b(cv_room_a()) is not
+    //   NULL and its u32 at cv_room_rule is 3.
+    //   cv_send_guard: instruction words that pin all of it (0 at: end of the list).
+    uint64_t cv_send, cv_ctx, cv_time_obj, cv_time_a, cv_time_b, cv_room_a, cv_room_b;
+    uint16_t cv_mode, cv_flags, cv_room_rule;
+    struct game_guard cv_send_guard[24];
+    //   The Random card on the vote's buttons (coursevote.c, 2.2.0; 0 vp_enter: off for the build, the game's C_Random).
+    //   Read 2027-01-01 in both builds (the same code): UIPagePrivateMatchVote's slot vp_slot (vp_enter) lays its buttons
+    //   out, and asks the Random one (set-random, type 5, only on this page) for C_Random by a direct call. The page's
+    //   s32 at vp_btn_count and its pointer array at vp_btns are the buttons; one whose byte vp_btn_random is 1 shows
+    //   Random, in the 0x40-byte texture holder at vp_btn_tex. vp_tex_request(holder, &{const char *name}, opts[6]:
+    //   0,0,0,0,1,1) asks the game's UITextureLoader for Layout/<name>.Nin_Ounce_NVN2.bntx, on demand, and shows the
+    //   file's first texture; asked again for the same holder, it drops the earlier request. The roulette's grid has its
+    //   own buttons on its own page (UIPagePrivateMatchRoulette, types 1 to 4), and keeps C_Random.
+    //   vp_guard: instruction words that pin all of it (0 at: end of the list).
+    uint64_t vp_vtable, vp_enter, vp_tex_request;
+    uint8_t vp_slot;
+    uint16_t vp_btn_count, vp_btns, vp_btn_random, vp_btn_tex;
+    struct game_guard vp_guard[24];
     // vrsync.c: the saved VR coefficients (vrsync.h). 0 vs_update: off for the build (1.0.0, 1.8.0).
     //   vs_slot: the address of the vtable slot that holds vs_update, a per-frame update of the online menu's scene
     //     (hooked; it runs the copy of the server's ratings into the save).
@@ -295,6 +320,10 @@ int game_guard_grpc(const struct game_addrs *a);
 int game_guard_raceend(const struct game_addrs *a);
 // coursevote.c's (cv_*, vc_*): both classes' slots hold their functions, and every cv_guard word holds.
 int game_guard_coursevote(const struct game_addrs *a);
+// The vote the host writes (cv_send*): every address set and every cv_send_guard word holds.
+int game_guard_votesend(const struct game_addrs *a);
+// The vote's Random card (vp_*): the slot holds vp_enter, and every vp_guard word holds.
+int game_guard_votecard(const struct game_addrs *a);
 // vrsync.c's (vs_*): the slot holds vs_update, and every vs_guard word holds.
 int game_guard_vrsync(const struct game_addrs *a);
 // Read-only check of every functional guard of the running build, with one summary line in mkwmp.log (npln.c runs it
