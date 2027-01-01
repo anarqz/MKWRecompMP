@@ -21,6 +21,11 @@
 
 // Starts the thread (once). step_aside: mkw-recomp's "presence" extension's (NULL: an older runtime without one).
 void presence_start(int (*step_aside)(int hold));
+// Whether the status is shown, from the environment the game got (NULL: not set). INFINITY_DISCORD set ("1" or "0"):
+// the player's choice in the Infinity Launcher (0.4.10 and later), which the SDK follows. INFINITY_LAUNCHER "1" with no
+// INFINITY_DISCORD: an older launcher, which has no switch for it, so no status (Alex, 2027-01-01). Neither: no launcher,
+// on.
+int presence_wanted(const char *launcher, const char *discord);
 
 // ---- pure logic (tests/test_presence.c)
 enum { PRESENCE_TEXT = 128 };   // Discord's limit, in bytes
