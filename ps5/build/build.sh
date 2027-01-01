@@ -56,7 +56,8 @@ find "$WORK/ps5" -type f \( -name '*.sh' -o -name '*.ld' -o -name '*.ini.ps5' \)
 
 if [[ -z $READY ]]; then
     [ -x "$TC/mkw/bin/ps5cc" ] || { echo "no PS5 tools in $TC: run ps5/build/toolchain.sh first" >&2; exit 2; }
-    command -v glslc >/dev/null && command -v makefs >/dev/null || step apt apt-get install -y -q --no-install-recommends glslc libshaderc-dev makefs
+    [ -x /usr/local/bin/makefs ] || step makefs bash "$ROOT/ps5/build/makefs.sh"     # the UFS2 superblock at 65536
+    command -v glslc >/dev/null && command -v makefs >/dev/null || step apt apt-get install -y -q --no-install-recommends glslc libshaderc-dev
     command -v uv >/dev/null || step uv sh -c 'curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin sh'
     (cd "$WORK/port" && step python uv sync --no-dev --inexact)
 fi

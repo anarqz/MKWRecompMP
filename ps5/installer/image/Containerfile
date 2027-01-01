@@ -2,7 +2,10 @@
 FROM docker.io/library/ubuntu:24.04
 RUN apt-get update -q \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-        ca-certificates rsync clang lld llvm libclang-rt-18-dev libc6-dev libstdc++-13-dev ninja-build glslc libshaderc-dev makefs python3 \
+        ca-certificates rsync clang lld llvm libclang-rt-18-dev libc6-dev libstdc++-13-dev ninja-build glslc libshaderc-dev python3 \
+    && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/*/changelog* /usr/share/man /usr/share/locale /usr/share/info
+COPY makefs.sh /tmp/makefs.sh
+RUN apt-get update -q && bash /tmp/makefs.sh && rm -f /tmp/makefs.sh \
     && rm -rf /var/lib/apt/lists/* /var/cache/apt/* /usr/share/doc/*/changelog* /usr/share/man /usr/share/locale /usr/share/info
 COPY root/ /
 RUN cd /work/port && UV_PYTHON_INSTALL_DIR=/opt/uv/python UV_PROJECT_ENVIRONMENT=/opt/uv/venv UV_CACHE_DIR=/tmp/uv UV_LINK_MODE=copy \

@@ -79,8 +79,10 @@ On Ubuntu 24.04 as root (WSL is fine), once: `bash ps5/build/toolchain.sh` (abou
 
     bash ps5/build/build.sh "/path/to/your game.nup"        # -> /work/out/PPSA99180.ffpkg
 
-If ShadowMountPlus cannot mount the `.ffpkg` (seen on FW 14.00: `nmount` "Invalid argument"), make an exFAT image of the same
-contents after the build, and put it in `/data/homebrew/` in place of the `.ffpkg`. The installer does not make or send this one:
+The `.ffpkg` needs its UFS2 superblock at 65536: the `makefs` of Debian and Ubuntu writes it at 8192, which the PS5 refuses
+(`nmount` "Invalid argument", FW 14.00 and 14.22). `toolchain.sh` and the installer's tools image build makefs with that fixed
+(`ps5/build/makefs.sh`), so a fresh `.ffpkg` mounts on FW 14.22. If ShadowMountPlus still cannot mount it on your firmware,
+make an exFAT image of the same contents after the build, and put it in `/data/homebrew/` in place of the `.ffpkg`:
 
     apt-get install exfatprogs exfat-fuse
     bash ps5/build/package-exfat.sh                         # -> /work/out/PPSA99180.exfat

@@ -24,6 +24,7 @@ echo "$IMAGE" > "$R$TC/IMAGE"
 # The Windows drives as in any WSL, and nothing else of Windows: its PATH would put its programs in the build's way
 printf '[automount]\nenabled=true\n[interop]\nenabled=false\nappendWindowsPath=false\n[user]\ndefault=root\n' > "$R/etc/wsl.conf"
 tr -d '\r' < "$ROOT/ps5/installer/image/Containerfile" > "$C/Containerfile"
+cp "$ROOT/ps5/build/makefs.sh" "$C/makefs.sh"
 podman build -q -t mkwrecompmp-ps5-tools "$C" > /dev/null
 id=$(podman create mkwrecompmp-ps5-tools /bin/true)
 podman export "$id" | gzip -9 -n > "$OUT.part"
