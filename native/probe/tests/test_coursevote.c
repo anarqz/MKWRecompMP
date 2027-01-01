@@ -596,7 +596,7 @@ static void test_random(void) {
 }
 
 // ---- the vote the host writes (2.2.0): the pure composition on both builds' real tables
-enum { SFC = 22, CINEMA = 5, LAGOON = 16 };
+enum { SFC = 22, CINEMA = 5, LAGOON = 16, LAVA = 17, RAFTING = 20, RAINBOW = 21 };
 static const uint32_t kOnly190[] = {3518314155u, 1491363190u, 1161979908u, 204907104u, 4065453109u, 1356640547u,
                                     4087228326u, 1739925307u};   // the layouts 1.9.0 added (AirshipFortress B, ...)
 static const struct vote_area *tab(int build) { return build == GAME_180 ? VOTE_AREAS_180 : VOTE_AREAS_190; }
@@ -771,15 +771,51 @@ static void test_compose(void) {
     assert(course_again == 0);   // a course never shows a place of the two votes before it
     printf("course vote: a lobby's %ld votes: a course again 0, the road again %ld; added layouts %ld of %ld courses\n",
            chain, road_again, chain_added, chain_courses);
-    // not a draw the table knows: a course in a road's slot, roads of two areas, another build
-    uint32_t bad[4] = {VOTE_AREAS_190[0].id[0], road3[1], road3[2], 0};
-    assert(!coursevote_compose(GAME_190, bad, NULL, 0, 0, 0, &rng, &p) && p.road == -1);
+    // 2.2.3: a draw that is not three roads of one area (2.2.2's reports) still gets 2 courses + 1 road + Random: a
+    // course in a road's slot, roads of two areas, no road at all (the area then where the last race ended), the 16:08
+    // UTC vote of 2027-01-01 (two roads of Rafting River and Boo Cinema); no road where the area has none or is unknown
     uint32_t other[3];
     assert(road_slots_from(CINEMA, 0, other));
-    uint32_t mixed[4] = {road3[0], other[1], road3[2], 0}, good[4] = {road3[0], road3[1], road3[2], 0};
-    assert(!coursevote_compose(GAME_190, mixed, NULL, 0, 0, 0, &rng, &p));
+    const uint32_t cin = VOTE_AREAS_190[CINEMA].id[0], lag = VOTE_AREAS_190[LAGOON].id[0];
+    const uint32_t rainbow = VOTE_AREAS_190[RAINBOW].id[0], lava = VOTE_AREAS_190[LAVA].id[0];
+    struct { uint32_t draw[4], last; int from; } odd[] = {
+        {{VOTE_AREAS_190[0].id[0], road3[1], road3[2], 0}, 0, LAGOON},
+        {{road3[0], other[1], road3[2], 0}, 0, LAGOON},
+        {{road3[0], other[1], road3[2], 0}, cin, CINEMA},
+        {{cin, lava, VOTE_AREAS_190[1].id[0], 0}, lag, LAGOON},
+        {{cin, lava, VOTE_AREAS_190[1].id[0], 0}, road3[0], VOTE_ROADS[road_index(road3[0])].to},
+        {{0xf640c6cdu, 0x3c4a0398u, 0x73b19581u, 0xdf561e57u}, 0, RAFTING},
+        {{cin, lava, lag, 0}, 0, -1},
+        {{cin, lava, lag, 0}, rainbow, -1},
+        {{1, 2, 3, lava}, 0, -1},
+    };
+    for (size_t v = 0; v < sizeof odd / sizeof odd[0]; v++)
+        for (int i = 0; i < 100; i++) {
+            const uint32_t last[1] = {odd[v].last};
+            assert(coursevote_compose(GAME_190, odd[v].draw, last, odd[v].last ? 1 : 0, 0, 0, &rng, &p));
+            uint32_t used = odd[v].from >= 0 ? 1u << odd[v].from : 0;
+            int k, roads = 0;
+            for (int s = 0; s < 3; s++) {
+                int a;
+                if (s == p.road) {
+                    const int rd = road_index(p.opt[s]);
+                    assert(rd >= 0 && VOTE_ROADS[rd].from == odd[v].from);
+                    a = VOTE_ROADS[rd].to, roads++;
+                } else {
+                    a = course_area(GAME_190, p.opt[s], &k);
+                }
+                assert(a >= 0 && !(used >> a & 1));   // four different areas, none the current one
+                used |= 1u << a;
+            }
+            assert(roads == (odd[v].from >= 0));
+            const int a3 = course_area(GAME_190, p.opt[3], &k);
+            assert(a3 >= 0 && !(used >> a3 & 1));
+        }
+    uint32_t good[4] = {road3[0], road3[1], road3[2], 0};
     assert(!coursevote_compose(GAME_100, good, NULL, 0, 0, 0, &rng, &p) && coursevote_compose(GAME_190, good, NULL, 0, 0, 0, &rng, &p));
     assert(!coursevote_compose(GAME_190, NULL, NULL, 0, 0, 0, &rng, &p));
+    const uint32_t alien[4] = {1, 2, 3, 4}, after_lag[1] = {lag};   // no race the table knows: another kind of vote
+    assert(!coursevote_compose(GAME_190, alien, after_lag, 1, 0, 0, &rng, &p));
     // the 2.1.x guests' rule: off without the transition; with it, a road only after a course whose hash says so
     uint32_t road_after = 0, course_after = 0;
     for (uint32_t c = 1; !road_after || !course_after; c++) *(fmix(c) % 3 == 0 ? &road_after : &course_after) = c;
@@ -873,7 +909,7 @@ static void test_author(void) {
     roads = 0;
     for (int i = 0; i < 3; i++) roads += (uint32_t)option(i) == r[i];
     assert(roads == 1);
-    // a draw the table does not know (the fake courses 1..30): the game's vote
+    // a draw with no race the table knows (the fake courses 1..30): another kind of vote, the game's
     g_roads_from = -1, g_random_id = 0;
     new_vote(1), g_sends = 0, draw(g_vt);
     assert(!g_sends && logged("is not the current area's roads"));

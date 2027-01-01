@@ -142,44 +142,85 @@ static int pick_area(const struct vote_area *ar, uint32_t among, uint32_t used, 
     return -1;
 }
 
+// The area a race leaves you in: a course's own, a road's destination; -1 for an id the table does not know
+static int area_after(const struct vote_area *ar, uint32_t id) {
+    int a = area_of(ar, id), rd = a < 0 ? road_of(id) : -1;
+    return a >= 0 ? a : rd >= 0 ? VOTE_ROADS[rd].to : -1;
+}
+
 int coursevote_compose(int build, const uint32_t draw[4], const uint32_t *recent, int n_recent, uint32_t offered,
                        int no_road, uint32_t *rng, struct coursevote_plan *out) {
     memset(out, 0, sizeof *out);
     out->road = -1;
     const struct vote_area *ar = areas_for(build);
     if (!ar || !draw) return 0;
-    int r[3], to[3];
-    for (int i = 0; i < 3; i++) {   // the game's own three: the current area's roads, or not a draw this table knows
-        r[i] = road_of(draw[i]);
-        if (r[i] < 0 || VOTE_ROADS[r[i]].from != VOTE_ROADS[r[0]].from) return 0;
-        to[i] = VOTE_ROADS[r[i]].to;
-    }
-    uint32_t used = 1u << VOTE_ROADS[r[0]].from, lately = 0;
+    int known = 0;   // a draw with no race the table knows is another kind of vote (battle arenas, say): the game's own
+    for (int i = 0; i < OPTIONS; i++) known |= area_after(ar, draw[i]) >= 0;
+    if (!known) return 0;
+    uint32_t lately = 0;
     for (int i = 0; recent && i < n_recent; i++) {   // the areas of the races lately: courses, and where roads led
-        int a = area_of(ar, recent[i]), rd = a < 0 ? road_of(recent[i]) : -1;
-        if (a >= 0 || rd >= 0) lately |= 1u << (a >= 0 ? a : VOTE_ROADS[rd].to);
+        int a = area_after(ar, recent[i]);
+        if (a >= 0) lately |= 1u << a;
     }
-    if (!no_road) {   // the intermission: one of the three roads, one whose destination the other two do not share and,
-                      // better still, neither raced lately nor offered in the host's last votes (2.2.1)
-        int k = (int)(next_rng(rng) % 3u), found = 0;
-        for (int pass = 0; pass < 2 && !found; pass++)
-            for (int t = 0; t < 3; t++) {
-                int j = (k + t) % 3, o1 = (j + 1) % 3, o2 = (j + 2) % 3;
-                if (to[j] == to[o1] || to[j] == to[o2]) continue;
-                if (!pass && (lately | offered) >> to[j] & 1) continue;
-                k = j, found = 1;
-                break;
+    // Where the lobby is: the start of the game's own roads. The game's draw is not always three roads of one area
+    // (2.2.2's reports: hosts whose draw this table refused, so the game's own vote went out, with 2 or 3 intermissions):
+    // then the area is where the last race ended, if a drawn road leaves it, else the first drawn road's start, else
+    // where the last race ended; none (Rainbow Road has no road, or nothing known): no intermission, three courses.
+    int r[3], n_drawn = 0, here = recent && n_recent > 0 ? area_after(ar, recent[0]) : -1, from = -1;
+    for (int i = 0; i < 3; i++) {
+        r[i] = road_of(draw[i]);
+        if (r[i] < 0) continue;
+        n_drawn++;
+        if (from < 0 || VOTE_ROADS[r[i]].from == here) from = VOTE_ROADS[r[i]].from;
+    }
+    if (from < 0) from = here;
+    const int whole = n_drawn == 3 && VOTE_ROADS[r[1]].from == VOTE_ROADS[r[0]].from &&
+                      VOTE_ROADS[r[2]].from == VOTE_ROADS[r[0]].from;   // as 2.2.1 knew it
+    uint32_t road_to = 0;   // every destination of the area's roads (the table's)
+    for (int i = 0; from >= 0 && i < VOTE_ROAD_COUNT; i++)
+        if (VOTE_ROADS[i].from == from) road_to |= 1u << VOTE_ROADS[i].to;
+    if (!road_to) no_road = 1;
+    uint32_t used = from >= 0 ? 1u << from : 0, beside = 0;
+    if (whole) {
+        int to[3] = {VOTE_ROADS[r[0]].to, VOTE_ROADS[r[1]].to, VOTE_ROADS[r[2]].to};
+        if (!no_road) {   // the intermission: one of the three roads, one whose destination the other two do not share
+                          // and, better still, neither raced lately nor offered in the host's last votes (2.2.1)
+            int k = (int)(next_rng(rng) % 3u), found = 0;
+            for (int pass = 0; pass < 2 && !found; pass++)
+                for (int t = 0; t < 3; t++) {
+                    int j = (k + t) % 3, o1 = (j + 1) % 3, o2 = (j + 2) % 3;
+                    if (to[j] == to[o1] || to[j] == to[o2]) continue;
+                    if (!pass && (lately | offered) >> to[j] & 1) continue;
+                    k = j, found = 1;
+                    break;
+                }
+            out->road = k, out->opt[k] = draw[k];
+            used |= 1u << to[k];
+        }
+        for (int i = 0; i < 3; i++)
+            if (i != out->road) beside |= 1u << to[i];
+    } else if (!no_road) {   // 2.2.3: a drawn road of the area when there is one, else one of the table's, in a slot at
+                             // random; better one to a place neither raced lately nor offered in the host's last votes
+        int cand[VOTE_ROAD_COUNT], slot[VOTE_ROAD_COUNT], n = 0;
+        for (int pass = 0; pass < 4 && !n; pass++)
+            for (int i = 0; i < (pass < 2 ? 3 : VOTE_ROAD_COUNT); i++) {
+                const int rd = pass < 2 ? r[i] : i;
+                if (rd < 0 || VOTE_ROADS[rd].from != from) continue;
+                if (!(pass & 1) && (lately | offered) >> VOTE_ROADS[rd].to & 1) continue;
+                cand[n] = rd, slot[n] = pass < 2 ? i : -1, n++;
             }
-        out->road = k, out->opt[k] = draw[k];
-        used |= 1u << to[k];
+        const int pick = (int)(next_rng(rng) % (uint32_t)n);   // n > 0: road_to is not empty
+        const int k = slot[pick] >= 0 ? slot[pick] : (int)(next_rng(rng) % 3u);
+        out->road = k, out->opt[k] = VOTE_ROADS[cand[pick]].id;
+        used |= 1u << VOTE_ROADS[cand[pick]].to;
+        beside = road_to & ~(1u << VOTE_ROADS[cand[pick]].to);
+    } else {
+        beside = road_to;
     }
     // the courses (2.2.1): one in a destination of the other roads (what Classic VS showed there), one from anywhere;
     // which slot gets which, at random; with no_road the third one a destination again. A destination raced lately or
     // offered in the host's last votes gives its place to one from anywhere.
     const uint32_t all = (1u << VOTE_AREA_COUNT) - 1u;
-    uint32_t beside = 0;
-    for (int i = 0; i < 3; i++)
-        if (i != out->road) beside |= 1u << to[i];
     beside &= ~(lately | offered);
     int slots[3], n = 0;
     for (int i = 0; i < 3; i++)
@@ -200,7 +241,7 @@ int coursevote_compose(int build, const uint32_t draw[4], const uint32_t *recent
         if (a < 0) return 0;
         out->opt[3] = pick_layout(ar, a, 0, rng);
     }
-    out->shown = used & ~(1u << VOTE_ROADS[r[0]].from);   // the areas the three slots show (the road: its destination)
+    out->shown = used & ~(from >= 0 ? 1u << from : 0u);   // the areas the three slots show (the road: its destination)
     return 1;
 }
 
