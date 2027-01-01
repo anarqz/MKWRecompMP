@@ -2,6 +2,12 @@
 
 What changed in each release, newest first. Up to 2.0.2 the mod was called MKWMP.
 
+## 2.1.16 — 2027-01-01
+
+Not required: servers keep `min_mod_version = "2.1.4"`. Not run in the game yet.
+
+- **PC: no Discord status under a launcher that has no switch for it** (c0684dda). Started by an Infinity Launcher older than 0.4.10 (`INFINITY_LAUNCHER=1` with no `INFINITY_DISCORD`), the mod shows no Discord status, because those players can't turn it off. Launcher 0.4.10's "Show what I play on Discord" (`INFINITY_DISCORD` 1 or 0) is followed as before. Started without a launcher, it stays on. mkw-recomp's own status still steps aside. No `min_launcher`: an older launcher would refuse the whole release.
+
 ## 2.1.15 — 2026-12-31
 
 Not required: servers keep `min_mod_version = "2.1.4"`. None of it has run in the game or against a real Discord yet.

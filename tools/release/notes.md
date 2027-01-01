@@ -1,3 +1,16 @@
+**MKWRecompMP 2.1.16**: the Discord status follows the Infinity Launcher's switch.
+
+**Windows and Linux**
+
+- **The Discord status is now under your control.** In Infinity Launcher 0.4.10 or newer, turn it on or off in **Settings › General › Show what I play on Discord**.
+- With an older Infinity Launcher, which has no such switch, the mod shows no Discord status. Update the launcher to get it.
+
+**Updating**
+
+- **Not required.** 2.1.4 to 2.1.15 keep playing online, in the same lobbies.
+- **PS5**: nothing changed for the PS5 in this release.
+
+---
 **MKWRecompMP 2.1.15**: your Discord profile shows what you're doing in the game.
 
 **Windows and Linux**
