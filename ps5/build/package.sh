@@ -17,7 +17,7 @@ cp "$WORK/ps5/mkwmp.ini.ps5" "$TREE/mkwmp.ini"                  # copied to the 
 find "$WORK/mkwmp/native/probe/i18n" -maxdepth 1 -name '*.json' -not -name map.json -exec cp {} "$TREE/mods/mkwmp/i18n/" \;
 cp "$WORK"/mods/ds5experience/i18n/*.json "$TREE/mods/DS5Experience/i18n/"     # the folder is the mod's name
 # The shaders as shaders.pack alone (every program's SPIR-V and reflection: gfx_shader_pack.c), not the 46 000 loose files
-# too: the image stays under 2 GiB, past which this makefs (Debian's 20190105) fails writing. The pack counts only while
+# too: the image stays under 2 GiB, past which this makefs (20190105, ps5/build/makefs.sh) fails writing. The pack counts only while
 # its folder was not written after it: it is stamped last.
 cp "$B"/spirv/*.tsv "$TREE/spirv/" 2>/dev/null || true
 cp "$B/spirv/shaders.pack" "$TREE/spirv/"
@@ -34,11 +34,11 @@ python3 -I - "$PKG" "$OUT/package.json" "$GAME" "$VERSION" <<'EOF'
 import hashlib, json, os, struct, sys
 pkg, out, game, version = sys.argv[1:]
 with open(pkg, "rb") as f:
-    f.seek(8192 + 1372)     # UFS2's superblock, where this makefs writes it
+    f.seek(65536 + 1372)    # UFS2's superblock (SBLOCK_UFS2), where makefs.sh's makefs writes it
     if struct.unpack("<I", f.read(4))[0] != 0x19540119:
         sys.exit("the package is not a UFS2 image")
     # and its eboot.bin can be started: the root folder (inode 2), its entries, that file's inode
-    f.seek(8192)
+    f.seek(65536)
     sb = f.read(1376)
     iblk, bsize, fsize = struct.unpack_from("<i", sb, 16)[0], *struct.unpack_from("<2i", sb, 48)
     ipg, fpg = struct.unpack_from("<2i", sb, 184)
