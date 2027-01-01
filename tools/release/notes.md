@@ -1,3 +1,22 @@
+**MKWRecompMP 2.2.0**: every online vote now has two classic tracks, one intermission, and a Random that is always a classic track.
+
+**Windows and Linux**
+
+- **Two classic tracks and one intermission in every vote.** When the lobby's host has 2.2.0, the vote always offers two 3-lap classic tracks, one intermission from the area you're in, and Random.
+- **Random is always a classic track**, and its button now says so: the Random card on the vote shows **"Classic Track"**.
+- **The new layouts from 1.8.0 and 1.9.0 come up as often as the originals**, starting with Airship Fortress 2, Salty Salty Speedway 2, SNES Mario Circuit 2 and Shy Guy Bazaar 2.
+- The mixed Classic races of 2.1.2 (about 1 race in 3) are gone: the vote itself now gives you the classics.
+- Rooms with their own course rule keep the game's own vote.
+
+**PS5**
+
+- The new vote comes to the PS5 too. The "Classic Track" card on Random is Windows and Linux only for now.
+
+**Updating**
+
+- **Required soon.** The servers will ask for 2.2.0 shortly after this release: update when the launcher offers it (press **Check now** if it doesn't yet).
+
+---
 **MKWRecompMP 2.1.16**: the Discord status follows the Infinity Launcher's switch.
 
 **Windows and Linux**
