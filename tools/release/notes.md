@@ -1,3 +1,16 @@
+**MKWRecompMP 2.2.1**: the vote everyone sees is the host's, and it repeats itself less.
+
+**Windows, Linux and PS5**
+
+- **No more votes with two or three intermissions.** In 2.2.0 some players still saw the game's own choices in place of the host's vote. The host's vote now reaches everyone in one go.
+- **Fewer repeats.** One classic track is still next to where you are. The other can come from anywhere on the map. Tracks you just raced, or that the last two votes offered, stay out while there are others.
+- **Every 1.8.0 and 1.9.0 layout can show up as a classic track**, not only the first four. A place shows its original layout half the time and its new layouts the other half.
+
+**Updating**
+
+- **Required soon.** The servers will ask for 2.2.1 shortly after this release: update when the launcher offers it (press **Check now** if it doesn't yet).
+
+---
 **MKWRecompMP 2.2.0**: every online vote now has two classic tracks, one intermission, and a Random that is always a classic track.
 
 **Windows and Linux**
